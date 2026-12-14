@@ -1,0 +1,57 @@
+# Bluesky Climate News Auto-Poster
+
+Posts new items from climate RSS feeds to Bluesky every hour via GitHub Actions. Each post has the headline, a clickable "Read more" link, a link-preview card with the article image, and three clickable hashtags.
+
+Feeds (edit `RSS_URLS` in `src/post_to_bluesky.py`):
+
+- The Guardian – Climate crisis
+- Yale Climate Connections
+- Nature Climate Change
+
+## Setup
+
+1. **Create a Bluesky app password** – Bluesky › Settings › Privacy and security › App passwords. Don't use your main password.
+2. **Add secrets** – repo › Settings › Secrets and variables › Actions (repository secrets), or on the `Production` environment the workflow uses:
+   - `BLUESKY_HANDLE` – e.g. `yourname.bsky.social` (no `@`)
+   - `BLUESKY_PASSWORD` – the app password
+   - `GEMINI_API_KEY` – optional; without it hashtags come from a keyword map
+3. **Enable the workflow** – Actions tab › *Bluesky RSS Poster* › *Enable workflow*. GitHub disables scheduled workflows after 60 days with no commits, so re-enable it there if it ever stops.
+4. **Test it** – *Run workflow* with **dry_run** ticked. The log shows each post it would send.
+
+## Configuration
+
+Optional repository **variables** (Settings › Secrets and variables › Actions › Variables):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model for hashtags |
+| `MAX_POSTS_PER_RUN` | `5` | Cap per run, so a backlog doesn't flood your timeline |
+
+Set in the code or the workflow `env`: `MAX_ENTRY_AGE_DAYS` (default 3; older feed items are skipped) and `RETENTION_DAYS` (default 120; how long `posted_entries.json` keeps records).
+
+Schedule: edit the cron line in `.github/workflows/post_to_bluesky.yml`.
+
+## How it works
+
+1. Logs in to Bluesky; **the job fails** if login fails, all feeds fail, or every post fails, so GitHub emails you.
+2. Fetches each feed (20 s timeout) and keeps unposted items from the last `MAX_ENTRY_AGE_DAYS`.
+3. Posts the oldest first, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini, cleaned and filtered, topped up from the keyword map.
+4. Records each post in `posted_entries.json` and commits it back.
+
+## Local run
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest -q tests
+DRY_RUN=1 python src/post_to_bluesky.py
+```
+
+## Troubleshooting
+
+- **Job green but nothing posts** – check the log for `0 entries` per feed (feed URL changed) or nothing within `MAX_ENTRY_AGE_DAYS`.
+- **`Bluesky login failed`** – regenerate the app password and update the secret.
+- **`Gemini hashtag generation failed`** – posting still works with keyword hashtags; check the key or set `GEMINI_MODEL`.
+
+## License
+
+GPL-3.0 – see `LICENSE`.

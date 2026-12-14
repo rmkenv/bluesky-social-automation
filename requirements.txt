@@ -1,6 +1,5 @@
-atproto
-feedparser
-google-generativeai
-requests
-python-dateutil
-beautifulsoup4
+atproto>=0.0.65,<0.1
+feedparser>=6.0,<7
+google-genai>=1.0
+requests>=2.31
+beautifulsoup4>=4.12
