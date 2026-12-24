@@ -1,12 +1,14 @@
-# Bluesky Climate News Auto-Poster
+# Bluesky Climate and Energy News Auto-Poster
 
-Posts new items from climate RSS feeds to Bluesky every hour via GitHub Actions. Each post has the headline, a clickable "Read more" link, a link-preview card with the article image, and three clickable hashtags.
+Posts new items from climate, energy and energy management RSS feeds to Bluesky every hour via GitHub Actions. Each post has the headline, a clickable "Read more" link, a link-preview card with the article image, and three clickable hashtags.
 
-Feeds (edit `RSS_URLS` in `src/post_to_bluesky.py`):
+Feeds (edit `FEEDS` in `src/post_to_bluesky.py`):
 
-- The Guardian – Climate crisis
-- Yale Climate Connections
-- Nature Climate Change
+- **Climate** – The Guardian (Climate crisis), Yale Climate Connections, Nature Climate Change
+- **Energy** – Utility Dive, Canary Media
+- **Energy management** – Facilities Dive, energy stories only
+
+Each feed has its own backup `hashtags`. A feed can also have a `filter`, so only matching stories are posted; Facilities Dive uses `ENERGY_FILTER`.
 
 ## Setup
 
@@ -30,16 +32,16 @@ Optional repository **variables** (Settings › Secrets and variables › Action
 | `LLM_PROVIDER` | `gemini` | Which provider to try first: `gemini` or `ollama` |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model for hashtags |
 | `OLLAMA_MODEL` | `gpt-oss:20b` | Ollama Cloud model for hashtags; use a name from https://ollama.com/api/tags (no `-cloud` suffix) |
-| `MAX_POSTS_PER_RUN` | `5` | Cap per run, so a backlog doesn't flood your timeline |
+| `MAX_POSTS_PER_RUN` | `2` | Cap per run, so a backlog doesn't flood your timeline |
 
 Set in the code or the workflow `env`: `MAX_ENTRY_AGE_DAYS` (default 3; older feed items are skipped) and `RETENTION_DAYS` (default 120; how long `posted_entries.json` keeps records).
 
-Schedule: edit the cron line in `.github/workflows/post_to_bluesky.yml`.
+Schedule: each hourly run posts at random times within 45 minutes (`POST_WINDOW_MINUTES` in the workflow; keep it below `timeout-minutes`). Manual runs post right away. To change how often it runs, edit the cron line in `.github/workflows/post_to_bluesky.yml`.
 
 ## How it works
 
 1. Logs in to Bluesky; **the job fails** if login fails, all feeds fail, or every post fails, so GitHub emails you.
-2. Fetches each feed (20 s timeout) and keeps unposted items from the last `MAX_ENTRY_AGE_DAYS`.
+2. Fetches each feed (20 s timeout) and keeps unposted items from the last `MAX_ENTRY_AGE_DAYS`, skipping headlines already posted from another feed.
 3. Posts the oldest first, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini or Ollama Cloud, cleaned and filtered, topped up from the keyword map.
 4. Records each post in `posted_entries.json` and commits it back.
 
