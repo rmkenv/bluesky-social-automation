@@ -59,3 +59,72 @@ def test_prune_never_drops_links_still_in_feed():
     old = (datetime.now(timezone.utc) - timedelta(days=400)).isoformat()
     data = {"infeed": {"date_posted": old}, "gone": {"date_posted": old}}
     assert set(p.prune_posted_entries(data, 120, keep_keys={"infeed"})) == {"infeed"}
+
+
+# --- LLM providers -----------------------------------------------------------
+
+class FakeResponse:
+    def __init__(self, status=200, content="CoralReefs,OceanHeat,MarineLife"):
+        self.status_code, self.ok, self.text = status, status < 400, "model not found"
+        self._content = content
+
+    def json(self):
+        return {"message": {"role": "assistant", "content": self._content}}
+
+
+def set_env(monkeypatch, **values):
+    for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "OLLAMA_API_KEY", "OLLAMA_MODEL", "LLM_PROVIDER"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+
+def fake_gemini(monkeypatch, call):
+    monkeypatch.setitem(p.LLM_PROVIDERS, "gemini", p.LLM_PROVIDERS["gemini"][:4] + (call,))
+
+
+def test_ollama_request_and_tags(monkeypatch):
+    # Unset GitHub variables reach the script as empty strings.
+    set_env(monkeypatch, OLLAMA_API_KEY="k", OLLAMA_MODEL="", LLM_PROVIDER="", GEMINI_API_KEY="")
+    calls = []
+    monkeypatch.setattr(p.requests, "post", lambda url, **kw: calls.append((url, kw)) or FakeResponse())
+    assert p.generate_hashtags("Reef bleaching", "") == ["CoralReefs", "OceanHeat", "MarineLife"]
+    url, kw = calls[0]
+    assert url == "https://ollama.com/api/chat"
+    assert kw["headers"]["Authorization"] == "Bearer k"
+    assert kw["json"]["model"] == "gpt-oss:20b" and kw["json"]["stream"] is False
+
+
+def test_provider_order(monkeypatch):
+    set_env(monkeypatch)
+    assert p.provider_order() == ["gemini", "ollama"]
+    monkeypatch.setenv("LLM_PROVIDER", " Ollama ")
+    assert p.provider_order() == ["ollama", "gemini"]
+    monkeypatch.setenv("LLM_PROVIDER", "nope")
+    assert p.provider_order() == ["gemini", "ollama"]
+
+
+def test_ollama_backs_up_gemini(monkeypatch):
+    set_env(monkeypatch, GEMINI_API_KEY="g", OLLAMA_API_KEY="k")
+
+    def fail(*args):
+        raise RuntimeError("quota")
+
+    fake_gemini(monkeypatch, fail)
+    monkeypatch.setattr(p.requests, "post", lambda url, **kw: FakeResponse())
+    assert p.llm_hashtags("t", "d") == ["CoralReefs", "OceanHeat", "MarineLife"]
+
+
+def test_gemini_backs_up_ollama(monkeypatch):
+    set_env(monkeypatch, GEMINI_API_KEY="g", OLLAMA_API_KEY="k", LLM_PROVIDER="ollama")
+    fake_gemini(monkeypatch, lambda *args: "NetZero")
+    monkeypatch.setattr(p.requests, "post", lambda url, **kw: FakeResponse(status=404))
+    assert p.llm_hashtags("t", "d") == ["NetZero"]
+
+
+def test_keyword_fallback_when_llms_fail_or_have_no_key(monkeypatch):
+    set_env(monkeypatch)
+    assert p.llm_hashtags("t", "d") is None
+    monkeypatch.setenv("OLLAMA_API_KEY", "k")
+    monkeypatch.setattr(p.requests, "post", lambda url, **kw: FakeResponse(content=""))
+    assert p.generate_hashtags("Methane leak", "")[0] == "Methane"

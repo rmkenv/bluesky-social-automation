@@ -14,7 +14,10 @@ Feeds (edit `RSS_URLS` in `src/post_to_bluesky.py`):
 2. **Add secrets** – repo › Settings › Secrets and variables › Actions (repository secrets), or on the `Production` environment the workflow uses:
    - `BLUESKY_HANDLE` – e.g. `yourname.bsky.social` (no `@`)
    - `BLUESKY_PASSWORD` – the app password
-   - `GEMINI_API_KEY` – optional; without it hashtags come from a keyword map
+   - `GEMINI_API_KEY` – optional; generates hashtags with Gemini
+   - `OLLAMA_API_KEY` – optional; generates hashtags with [Ollama Cloud](https://docs.ollama.com/cloud) (create a key at https://ollama.com/settings/keys)
+
+   With both keys, the second provider is the backup for the first. With neither, hashtags come from a keyword map.
 3. **Enable the workflow** – Actions tab › *Bluesky RSS Poster* › *Enable workflow*. GitHub disables scheduled workflows after 60 days with no commits, so re-enable it there if it ever stops.
 4. **Test it** – *Run workflow* with **dry_run** ticked. The log shows each post it would send.
 
@@ -24,7 +27,9 @@ Optional repository **variables** (Settings › Secrets and variables › Action
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `LLM_PROVIDER` | `gemini` | Which provider to try first: `gemini` or `ollama` |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model for hashtags |
+| `OLLAMA_MODEL` | `gpt-oss:20b` | Ollama Cloud model for hashtags; use a name from https://ollama.com/api/tags (no `-cloud` suffix) |
 | `MAX_POSTS_PER_RUN` | `5` | Cap per run, so a backlog doesn't flood your timeline |
 
 Set in the code or the workflow `env`: `MAX_ENTRY_AGE_DAYS` (default 3; older feed items are skipped) and `RETENTION_DAYS` (default 120; how long `posted_entries.json` keeps records).
@@ -35,7 +40,7 @@ Schedule: edit the cron line in `.github/workflows/post_to_bluesky.yml`.
 
 1. Logs in to Bluesky; **the job fails** if login fails, all feeds fail, or every post fails, so GitHub emails you.
 2. Fetches each feed (20 s timeout) and keeps unposted items from the last `MAX_ENTRY_AGE_DAYS`.
-3. Posts the oldest first, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini, cleaned and filtered, topped up from the keyword map.
+3. Posts the oldest first, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini or Ollama Cloud, cleaned and filtered, topped up from the keyword map.
 4. Records each post in `posted_entries.json` and commits it back.
 
 ## Local run
@@ -50,7 +55,7 @@ DRY_RUN=1 python src/post_to_bluesky.py
 
 - **Job green but nothing posts** – check the log for `0 entries` per feed (feed URL changed) or nothing within `MAX_ENTRY_AGE_DAYS`.
 - **`Bluesky login failed`** – regenerate the app password and update the secret.
-- **`Gemini hashtag generation failed`** – posting still works with keyword hashtags; check the key or set `GEMINI_MODEL`.
+- **`Gemini hashtag generation failed`** or **`Ollama Cloud hashtag generation failed`** – posting still works with the other provider or keyword hashtags; check the key, or set `GEMINI_MODEL` / `OLLAMA_MODEL` if the model was retired.
 
 ## License
 
