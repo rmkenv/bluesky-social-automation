@@ -239,3 +239,47 @@ def test_last_topic():
 
 def test_every_feed_has_a_topic():
     assert {f["topic"] for f in p.FEEDS} == {"climate", "energy"}
+
+
+# --- Guardian API ------------------------------------------------------------
+
+GUARDIAN = {"url": "https://g.test/rss", "guardian_tag": "environment/climate-crisis"}
+
+
+def test_guardian_api_used_with_key(monkeypatch):
+    monkeypatch.setenv("GUARDIAN_API_KEY", "secret")
+    calls = []
+
+    class Resp:
+        ok = True
+
+        def json(self):
+            return {"response": {"results": [{
+                "webTitle": "Reef loss", "webUrl": "https://www.theguardian.com/a",
+                "webPublicationDate": "2026-12-24T10:30:00Z", "fields": {"trailText": "<p>Seas warm</p>"}}]}}
+
+    monkeypatch.setattr(p.requests, "get", lambda url, **kw: calls.append((url, kw)) or Resp())
+    entry = p.fetch_source(GUARDIAN).entries[0]
+    assert calls[0][0] == p.GUARDIAN_API_URL
+    assert calls[0][1]["params"]["tag"] == "environment/climate-crisis"
+    assert (entry.get("title"), entry.get("link")) == ("Reef loss", "https://www.theguardian.com/a")
+    assert p.strip_html(p.entry_summary(entry)) == "Seas warm"
+    assert p.entry_published(entry) == datetime(2026, 12, 24, 10, 30, tzinfo=timezone.utc)
+
+
+def test_guardian_uses_rss_without_key(monkeypatch):
+    monkeypatch.setenv("GUARDIAN_API_KEY", "")
+    monkeypatch.setattr(p, "fetch_feed", lambda url: url)
+    assert p.fetch_source(GUARDIAN) == "https://g.test/rss"
+
+
+def test_guardian_errors_never_show_the_key(monkeypatch):
+    def fail(url, **kw):
+        raise p.requests.ConnectionError(f"{url}?api-key=secret")
+
+    monkeypatch.setattr(p.requests, "get", fail)
+    try:
+        p.fetch_guardian("t", "secret")
+        raise AssertionError("expected an error")
+    except RuntimeError as e:
+        assert "secret" not in str(e)

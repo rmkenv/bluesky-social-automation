@@ -18,8 +18,9 @@ Each feed has its own backup `hashtags`. A feed can also have a `filter`, so onl
    - `BLUESKY_PASSWORD` – the app password
    - `GEMINI_API_KEY` – optional; generates hashtags with Gemini
    - `OLLAMA_API_KEY` – optional; generates hashtags with [Ollama Cloud](https://docs.ollama.com/cloud) (create a key at https://ollama.com/settings/keys)
+   - `GUARDIAN_API_KEY` – needed for Guardian stories, because the Guardian blocks RSS requests from GitHub. Free for non-commercial use: https://open-platform.theguardian.com/access/
 
-   With both keys, the second provider is the backup for the first. With neither, hashtags come from a keyword map.
+   With both Gemini and Ollama keys, the second provider is the backup for the first. With neither, hashtags come from a keyword map.
 3. **Enable the workflow** – Actions tab › *Bluesky RSS Poster* › *Enable workflow*. GitHub disables scheduled workflows after 60 days with no commits, so re-enable it there if it ever stops.
 4. **Test it** – *Run workflow* with **dry_run** ticked. The log shows each post it would send.
 
@@ -58,6 +59,7 @@ DRY_RUN=1 python src/post_to_bluesky.py
 - **Job green but nothing posts** – check the log for `0 entries` per feed (feed URL changed) or nothing within `MAX_ENTRY_AGE_DAYS`.
 - **`Bluesky login failed`** – regenerate the app password and update the secret.
 - **`Gemini hashtag generation failed`** or **`Ollama Cloud hashtag generation failed`** – posting still works with the other provider or keyword hashtags; check the key, or set `GEMINI_MODEL` / `OLLAMA_MODEL` if the model was retired.
+- **`403` for The Guardian** – add the `GUARDIAN_API_KEY` secret. The other feeds keep posting without it.
 
 ## License
 
