@@ -77,5 +77,29 @@
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5gpppmg6g2f",
     "topic": "energy"
+  },
+  "599d11cc4eb01966b276778e6141942b": {
+    "title": "How a common mineral could help Europe’s ski resorts hold off climate crisis",
+    "link": "https://www.theguardian.com/world/2026/dec/21/how-common-mineral-could-save-europe-ski-resorts-climate-crisis",
+    "topic": "climate",
+    "date_posted": "2026-12-24T18:47:45.033233+00:00",
+    "hashtags": [
+      "#FeldsparBoost",
+      "#SnowCannonOutput",
+      "#WinterTourism"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5gqmdzbfy2o"
+  },
+  "ccf9739c1a4c289754449acd8b6d0e53": {
+    "title": "Clean power is growing fast in the US. So are local bans on development.",
+    "link": "https://www.canarymedia.com/articles/clean-energy/local-solar-wind-development-bans-rural",
+    "topic": "energy",
+    "date_posted": "2026-12-24T18:47:50.932491+00:00",
+    "hashtags": [
+      "#SolarWind",
+      "#RuralResistance",
+      "#CleanPowerExpansion"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5gqmj5rmp2f"
   }
 }
