@@ -21,7 +21,7 @@ jobs:
   post:
     runs-on: ubuntu-latest
     environment: Production
-    timeout-minutes: 15
+    timeout-minutes: 58   # must be longer than POST_WINDOW_MINUTES
 
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +44,8 @@ jobs:
           OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
           MAX_POSTS_PER_RUN: ${{ vars.MAX_POSTS_PER_RUN }}
+          # Scheduled runs post at random times within 45 minutes; manual runs post right away.
+          POST_WINDOW_MINUTES: ${{ github.event_name == 'schedule' && '45' || '0' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python src/post_to_bluesky.py
 

@@ -128,3 +128,87 @@ def test_keyword_fallback_when_llms_fail_or_have_no_key(monkeypatch):
     monkeypatch.setenv("OLLAMA_API_KEY", "k")
     monkeypatch.setattr(p.requests, "post", lambda url, **kw: FakeResponse(content=""))
     assert p.generate_hashtags("Methane leak", "")[0] == "Methane"
+
+
+# --- Feeds -------------------------------------------------------------------
+
+def test_energy_filter_on_real_headlines():
+    feed = {"filter": p.ENERGY_FILTER}
+    for title in ("Why building energy strategies fail when electricity monitoring stops at the main meter",
+                  "Meta gets 7 Louisiana gas plants approved for data centers",
+                  "New York court allows state to accelerate high-GWP refrigerant phase-out"):
+        assert p.matches_filter(feed, {"title": title}), title
+    for title in ("Krispy Kreme shrinks the store, keeps the glaze waterfall",
+                  "Tucson USD to close 3 schools in 2028-29",
+                  "Employers scale food pantry budgets to meet rising attendance"):
+        assert not p.matches_filter(feed, {"title": title}), title
+    assert p.matches_filter({}, {"title": "Anything"})
+
+
+def test_energy_hashtags():
+    assert p.basic_hashtags("Untagged story", "", p.ENERGY_MANAGEMENT_HASHTAGS) == [
+        "EnergyManagement", "EnergyEfficiency", "Facilities"]
+    assert p.basic_hashtags("Washington State passes heat pump-forward commercial energy code", "",
+                            p.ENERGY_HASHTAGS)[:2] == ["EnergyCodes", "HeatPumps"]
+    for tags in (p.CLIMATE_HASHTAGS, p.ENERGY_HASHTAGS, p.ENERGY_MANAGEMENT_HASHTAGS):
+        assert [p.sanitize_tag(t) for t in tags] == tags
+
+
+def test_main_filters_and_skips_duplicate_headlines(monkeypatch, capsys):
+    set_env(monkeypatch)
+    monkeypatch.setenv("DRY_RUN", "1")
+    monkeypatch.delenv("MAX_POSTS_PER_RUN", raising=False)
+    monkeypatch.setattr(p, "load_posted_entries", lambda: {
+        "x": {"title": "Already posted energy story", "date_posted": datetime.now(timezone.utc).isoformat()}})
+    titles = ["Grid Energy Deal", "Already Posted Energy Story", "Donut shop opens"]
+
+    def fake_feed(url):
+        return p.feedparser.FeedParserDict(entries=[{"title": t, "link": f"{url}{i}"} for i, t in enumerate(titles)])
+
+    monkeypatch.setattr(p, "fetch_feed", fake_feed)
+    monkeypatch.setattr(p, "FEEDS", [
+        {"url": "https://a.test/", "hashtags": p.ENERGY_HASHTAGS, "filter": p.ENERGY_FILTER},
+        {"url": "https://b.test/", "hashtags": p.ENERGY_HASHTAGS, "filter": p.ENERGY_FILTER}])
+    assert p.main() == 0
+    out = capsys.readouterr().out
+    assert out.count("> Grid Energy Deal") == 1
+    assert "> Already" not in out and "> Donut" not in out
+
+
+# --- Random timing -----------------------------------------------------------
+
+def test_random_offsets_stay_in_window():
+    offsets = p.random_offsets(50, 45)
+    assert offsets == sorted(offsets) and len(set(offsets)) > 1
+    assert 0 <= offsets[0] and offsets[-1] <= 45 * 60
+    assert p.random_offsets(2, 0) == [0, 0]
+    assert p.random_offsets(0, 45) == []
+
+
+def test_live_run_waits_for_each_random_time(monkeypatch):
+    import atproto
+
+    class FakeClient:
+        def login(self, *args):
+            pass
+
+        def send_post(self, **kwargs):
+            sent.append(clock[0])
+            return type("Response", (), {"uri": "at://x"})()
+
+    clock, sent = [0.0], []
+    set_env(monkeypatch, BLUESKY_HANDLE="h", BLUESKY_PASSWORD="x", POST_WINDOW_MINUTES="45")
+    for name in ("DRY_RUN", "MAX_POSTS_PER_RUN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(atproto, "Client", FakeClient)
+    monkeypatch.setattr(p, "load_posted_entries", dict)
+    monkeypatch.setattr(p, "save_posted_entries", lambda posted: None)
+    monkeypatch.setattr(p, "build_link_card", lambda *args: None)
+    monkeypatch.setattr(p, "random_offsets", lambda n, window: [600, 1500][:n] if window == 45 else None)
+    monkeypatch.setattr(p.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(p.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(p, "FEEDS", [{"url": "https://a.test/", "hashtags": p.ENERGY_HASHTAGS}])
+    monkeypatch.setattr(p, "fetch_feed", lambda url: p.feedparser.FeedParserDict(
+        entries=[{"title": f"Story {i}", "link": f"{url}{i}"} for i in range(4)]))
+    assert p.main() == 0
+    assert sent == [600, 1500]

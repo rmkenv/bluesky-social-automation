@@ -9,7 +9,9 @@ GEMINI_MODEL          Optional. Defaults to "gemini-flash-latest".
 OLLAMA_API_KEY        Optional. Enables Ollama Cloud hashtag generation.
 OLLAMA_MODEL          Optional. Defaults to "gpt-oss:20b".
 LLM_PROVIDER          Optional. "gemini" (default) or "ollama": which to try first.
-MAX_POSTS_PER_RUN     Optional. Defaults to 5.
+MAX_POSTS_PER_RUN     Optional. Defaults to 2.
+POST_WINDOW_MINUTES   Optional. Spread posts at random times over this many minutes.
+                      Defaults to 0 (post right away). The hourly workflow sets 45.
 MAX_ENTRY_AGE_DAYS    Optional. Skip feed entries older than this. Defaults to 3.
 RETENTION_DAYS        Optional. Prune tracking records older than this. Defaults to 120.
 DRY_RUN               Optional. "1" = fetch and build posts, but don't log in or post.
@@ -19,6 +21,7 @@ import calendar
 import hashlib
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -28,10 +31,31 @@ from datetime import datetime, timedelta, timezone
 import feedparser
 import requests
 
-RSS_URLS = [
-    "https://www.theguardian.com/environment/climate-crisis/rss",
-    "https://yaleclimateconnections.org/feed/",
-    "https://www.nature.com/nclimate.rss",
+CLIMATE_HASHTAGS = ["ClimateAction", "ClimateChange", "ClimateCrisis", "Sustainability", "ClimateJustice"]
+ENERGY_HASHTAGS = ["EnergyTransition", "CleanEnergy", "EnergyPolicy", "PowerGrid", "Electricity"]
+ENERGY_MANAGEMENT_HASHTAGS = ["EnergyManagement", "EnergyEfficiency", "Facilities", "Buildings", "HVAC"]
+
+# Keeps only the energy stories from feeds that also cover other subjects.
+ENERGY_FILTER = re.compile(
+    r"\b(energy|electricity|electrification|hvac|heat pumps?|boilers?|chillers?|refrigerants?|"
+    r"microgrids?|solar|geothermal|battery storage|(?:power|gas) plants?|utility (?:bills?|costs?|rates?)|"
+    r"demand response|building performance standards?|decarboni[sz]\w*|net[- ]zero|emissions?)\b",
+    re.IGNORECASE,
+)
+
+# url: the feed. hashtags: used to fill up to three tags. filter: optional; an entry's
+# title or summary must match it.
+FEEDS = [
+    # Climate
+    {"url": "https://www.theguardian.com/environment/climate-crisis/rss", "hashtags": CLIMATE_HASHTAGS},
+    {"url": "https://yaleclimateconnections.org/feed/", "hashtags": CLIMATE_HASHTAGS},
+    {"url": "https://www.nature.com/nclimate.rss", "hashtags": CLIMATE_HASHTAGS},
+    # Energy
+    {"url": "https://www.utilitydive.com/feeds/news/", "hashtags": ENERGY_HASHTAGS},
+    {"url": "https://www.canarymedia.com/rss.rss", "hashtags": ENERGY_HASHTAGS},
+    # Energy management
+    {"url": "https://www.facilitiesdive.com/feeds/news/", "hashtags": ENERGY_MANAGEMENT_HASHTAGS,
+     "filter": ENERGY_FILTER},
 ]
 
 POSTED_FILE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "posted_entries.json"))
@@ -44,8 +68,6 @@ OLLAMA_TIMEOUT = 60
 MAX_GRAPHEMES = 300          # Bluesky post limit
 MAX_TAG_LEN = 64             # Bluesky tag facet limit
 MAX_THUMB_BYTES = 950_000    # Bluesky blob limit for external thumbs is ~976 KB
-
-DEFAULT_HASHTAGS = ["ClimateAction", "ClimateChange", "ClimateCrisis", "Sustainability", "ClimateJustice"]
 
 # Whole words that must never be a hashtag or a word inside one.
 BANNED_WORDS = {
@@ -74,6 +96,18 @@ PHRASE_TAGS = {
     "climate finance": "ClimateFinance",
     "air pollution": "AirPollution",
     "clean energy": "CleanEnergy",
+    "energy management": "EnergyManagement",
+    "energy efficiency": "EnergyEfficiency",
+    "energy efficient": "EnergyEfficiency",
+    "energy code": "EnergyCodes",
+    "building performance standard": "BuildingPerformance",
+    "demand response": "DemandResponse",
+    "heat pump": "HeatPumps",
+    "data center": "DataCenters",
+    "battery storage": "EnergyStorage",
+    "energy storage": "EnergyStorage",
+    "smart building": "SmartBuildings",
+    "offshore wind": "OffshoreWind",
 }
 WORD_TAGS = {
     "carbon": "Carbon", "emissions": "Emissions", "emission": "Emissions",
@@ -91,6 +125,10 @@ WORD_TAGS = {
     "deforestation": "Deforestation", "forest": "Forests", "forests": "Forests",
     "coal": "Coal", "oil": "OilAndGas", "gas": "OilAndGas", "energy": "Energy",
     "agriculture": "Agriculture", "farming": "Agriculture", "water": "Water",
+    "nuclear": "NuclearEnergy", "geothermal": "Geothermal", "hydrogen": "Hydrogen",
+    "microgrid": "Microgrids", "microgrids": "Microgrids", "grid": "PowerGrid",
+    "transmission": "Transmission", "electricity": "Electricity", "electrification": "Electrification",
+    "hvac": "HVAC", "refrigerant": "Refrigerants", "refrigerants": "Refrigerants",
     "heat": "ExtremeHeat", "wildlife": "Wildlife", "coral": "CoralReefs",
 }
 
@@ -164,9 +202,9 @@ def sanitize_tag(raw):
     return tag
 
 
-def finalize_tags(tags, count=3):
+def finalize_tags(tags, count=3, defaults=CLIMATE_HASHTAGS):
     out, seen = [], set()
-    for t in list(tags) + DEFAULT_HASHTAGS:
+    for t in list(tags) + list(defaults):
         t = sanitize_tag(t)
         if t and t.lower() not in seen:
             out.append(t)
@@ -176,23 +214,25 @@ def finalize_tags(tags, count=3):
     return out
 
 
-def basic_hashtags(title, description):
+def basic_hashtags(title, description, defaults=CLIMATE_HASHTAGS):
     text = f" {strip_html(title)} {strip_html(description)} ".lower()
     found = []
     for phrase, tag in PHRASE_TAGS.items():
         if f" {phrase}" in text:
             found.append(tag)
     for word in re.findall(r"[a-z]+", text):
+        if word == "heat" and "HeatPumps" in found:
+            continue  # "heat pump" is not an extreme-heat story
         if word in WORD_TAGS:
             found.append(WORD_TAGS[word])
-    return finalize_tags(found)
+    return finalize_tags(found, defaults=defaults)
 
 
 def hashtag_prompt(title, description):
     return (
-        "Generate exactly 3 hashtags for this climate news article.\n"
-        "Rules: specific climate topics from the article; CamelCase; no '#'; "
-        "avoid the bare word 'Climate'; no generic words like News, Report, Article, Update. "
+        "Generate exactly 3 hashtags for this climate or energy news article.\n"
+        "Rules: specific topics from the article; CamelCase; no '#'; "
+        "avoid the bare words 'Climate' and 'Energy'; no generic words like News, Report, Article, Update. "
         "Return ONLY the 3 hashtags, comma-separated, nothing else.\n"
         "Example: RenewableEnergy,CarbonCapture,ClimatePolicy\n\n"
         f"Title: {strip_html(title)}\n\nSummary: {strip_html(description)[:1500]}"
@@ -257,12 +297,12 @@ def llm_hashtags(title, description):
     return None
 
 
-def generate_hashtags(title, description):
+def generate_hashtags(title, description, defaults=CLIMATE_HASHTAGS):
     tags = llm_hashtags(title, description)
     if tags:
-        result = finalize_tags(tags + basic_hashtags(title, description))
+        result = finalize_tags(tags + basic_hashtags(title, description, defaults), defaults=defaults)
     else:
-        result = basic_hashtags(title, description)
+        result = basic_hashtags(title, description, defaults)
     print(f"Hashtags: {result}")
     return result
 
@@ -277,6 +317,22 @@ def fetch_feed(url):
     if feed.bozo and not feed.entries:
         raise RuntimeError(f"Could not parse feed: {feed.bozo_exception}")
     return feed
+
+
+def entry_summary(entry):
+    return entry.get("summary") or entry.get("description") or ""
+
+
+def matches_filter(feed_config, entry):
+    pattern = feed_config.get("filter")
+    if pattern is None:
+        return True
+    return bool(pattern.search(f"{strip_html(entry.get('title'))} {strip_html(entry_summary(entry))}"))
+
+
+def title_key(title):
+    """Normalized headline, to spot one story published by two sister sites."""
+    return " ".join(re.findall(r"\w+", strip_html(title).lower()))
 
 
 def entry_published(entry):
@@ -364,9 +420,14 @@ def env_int(name, default):
         return default
 
 
+def random_offsets(count, window_minutes):
+    """Sorted random moments, in seconds from now, one per post."""
+    return sorted(random.uniform(0, max(0, window_minutes) * 60) for _ in range(count))
+
+
 def main():
     dry_run = os.environ.get("DRY_RUN", "").lower() in ("1", "true", "yes")
-    max_posts = env_int("MAX_POSTS_PER_RUN", 5)
+    max_posts = env_int("MAX_POSTS_PER_RUN", 2)
     max_age = timedelta(days=env_int("MAX_ENTRY_AGE_DAYS", 3))
     retention_days = env_int("RETENTION_DAYS", 120)
 
@@ -396,7 +457,9 @@ def main():
 
     now = datetime.now(timezone.utc)
     candidates, feed_errors, feed_keys = [], 0, set()
-    for url in RSS_URLS:
+    seen_titles = {title_key(rec.get("title")) for rec in posted.values()} - {""}
+    for feed_config in FEEDS:
+        url = feed_config["url"]
         try:
             feed = fetch_feed(url)
         except Exception as e:  # noqa: BLE001
@@ -414,7 +477,13 @@ def main():
             published = entry_published(entry)
             if published and now - published > max_age:
                 continue
-            candidates.append((published or now, entry, link))
+            if not matches_filter(feed_config, entry):
+                continue
+            key = title_key(entry.get("title"))
+            if key and key in seen_titles:
+                continue
+            seen_titles.add(key)
+            candidates.append((published or now, entry, link, feed_config["hashtags"]))
 
     before = len(posted)
     posted = prune_posted_entries(posted, retention_days, keep_keys=feed_keys)
@@ -424,12 +493,20 @@ def main():
     candidates.sort(key=lambda c: c[0])
     if len(candidates) > max_posts:
         print(f"{len(candidates)} new entries; posting the oldest {max_posts} this run.")
+    batch = candidates[:max_posts]
+    # Nothing new means an empty batch, so the job ends without waiting.
+    offsets = random_offsets(len(batch), 0 if dry_run else env_int("POST_WINDOW_MINUTES", 0))
+    start = time.monotonic()
     new_posts, post_errors = 0, 0
-    for published, entry, link in candidates[:max_posts]:
+    for offset, (_, entry, link, default_tags) in zip(offsets, batch):
+        wait = offset - (time.monotonic() - start)
+        if wait > 0:
+            print(f"\nWaiting {wait / 60:.1f} min before the next post.", flush=True)
+            time.sleep(wait)
         title = strip_html(entry.get("title") or "Untitled")
-        desc = entry.get("summary") or entry.get("description") or ""
+        desc = entry_summary(entry)
         print(f"\n> {title}")
-        hashtags = generate_hashtags(title, desc)
+        hashtags = generate_hashtags(title, desc, default_tags)
         text = build_post(title, link, hashtags)
         print(text.build_text())
 
@@ -461,7 +538,7 @@ def main():
     print(f"\nDone. Posted {new_posts}, post errors {post_errors}, feed errors {feed_errors}.")
 
     # Fail the job when something is genuinely wrong, so GitHub emails you.
-    if feed_errors == len(RSS_URLS) or (post_errors and not new_posts):
+    if feed_errors == len(FEEDS) or (post_errors and not new_posts):
         return 1
     return 0
 
