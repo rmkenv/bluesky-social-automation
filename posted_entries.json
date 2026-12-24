@@ -101,5 +101,29 @@
       "#CleanPowerExpansion"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5gqmj5rmp2f"
+  },
+  "e9e5fe0d624bdd3dcb99b8ae8a1916f8": {
+    "title": "Guardian readers raise more than £400,000 for charity appeal",
+    "link": "https://www.theguardian.com/society/2026/dec/22/guardian-charity-appeal-2026-climate-disasters",
+    "topic": "climate",
+    "date_posted": "2026-12-24T23:14:38.498532+00:00",
+    "hashtags": [
+      "#CharityFundraising",
+      "#DisasterResponse",
+      "#GlobalCharityAid"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5h7jlnvsx2l"
+  },
+  "bfeae0816ac0be2454695b81322db7e6": {
+    "title": "New DOE equipment rules could stymie grid buildout",
+    "link": "https://www.utilitydive.com/news/one-step-forward-two-steps-back-faster-permitting-with-no-hardware-doesn/886011/",
+    "topic": "energy",
+    "date_posted": "2026-12-24T23:27:47.381825+00:00",
+    "hashtags": [
+      "#DOEEquipmentRules",
+      "#GridBuildout",
+      "#ForeignMadeEquipment"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5hab3yl4z2s"
   }
 }
