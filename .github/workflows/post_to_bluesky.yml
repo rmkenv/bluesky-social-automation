@@ -43,6 +43,7 @@ jobs:
           OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
           OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
           MAX_POSTS_PER_RUN: ${{ vars.MAX_POSTS_PER_RUN }}
           # Scheduled runs post at random times within 45 minutes; manual runs post right away.
           POST_WINDOW_MINUTES: ${{ github.event_name == 'schedule' && '45' || '0' }}

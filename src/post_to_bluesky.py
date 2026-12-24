@@ -8,6 +8,7 @@ GEMINI_API_KEY        Optional. Enables Gemini hashtag generation.
 GEMINI_MODEL          Optional. Defaults to "gemini-flash-latest".
 OLLAMA_API_KEY        Optional. Enables Ollama Cloud hashtag generation.
 OLLAMA_MODEL          Optional. Defaults to "gpt-oss:20b".
+GUARDIAN_API_KEY      Optional. Reads The Guardian through its official API instead of RSS.
 LLM_PROVIDER          Optional. "gemini" (default) or "ollama": which to try first.
 MAX_POSTS_PER_RUN     Optional. Defaults to 2.
 POST_WINDOW_MINUTES   Optional. Spread posts at random times over this many minutes.
@@ -43,12 +44,13 @@ ENERGY_FILTER = re.compile(
     re.IGNORECASE,
 )
 
-# url: the feed. topic: posts alternate between topics. hashtags: used to fill up to three tags. filter: optional; an entry's
+# url: the feed. guardian_tag: read this tag from the Guardian API when GUARDIAN_API_KEY
+# is set, because the Guardian blocks RSS requests from GitHub. topic: posts alternate between topics. hashtags: used to fill up to three tags. filter: optional; an entry's
 # title or summary must match it.
 FEEDS = [
     # Climate
     {"url": "https://www.theguardian.com/environment/climate-crisis/rss",
-     "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
+     "guardian_tag": "environment/climate-crisis", "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
     {"url": "https://yaleclimateconnections.org/feed/", "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
     {"url": "https://www.nature.com/nclimate.rss", "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
     # Energy
@@ -64,6 +66,7 @@ POSTED_FILE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__fi
 USER_AGENT = "Mozilla/5.0 (compatible; bluesky-social-automation/2.0; +https://github.com/rmkenv/bluesky-social-automation)"
 HTTP_TIMEOUT = 20
 
+GUARDIAN_API_URL = "https://content.guardianapis.com/search"
 OLLAMA_CHAT_URL = "https://ollama.com/api/chat"
 OLLAMA_TIMEOUT = 60
 
@@ -321,6 +324,35 @@ def fetch_feed(url):
     return feed
 
 
+def fetch_guardian(tag, api_key):
+    """Read a tag from the Guardian Open Platform API, in the same shape as an RSS feed."""
+    params = {"tag": tag, "order-by": "newest", "page-size": 20, "show-fields": "trailText", "api-key": api_key}
+    try:
+        resp = requests.get(GUARDIAN_API_URL, params=params, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
+    except requests.RequestException as e:
+        # The message would contain the full URL, key included, and these logs are public.
+        raise RuntimeError(f"Guardian API request failed ({type(e).__name__})") from None
+    if not resp.ok:
+        raise RuntimeError(f"Guardian API returned HTTP {resp.status_code}; check GUARDIAN_API_KEY")
+    entries = []
+    for item in resp.json()["response"]["results"]:
+        entry = feedparser.FeedParserDict(
+            title=item["webTitle"], link=item["webUrl"],
+            summary=(item.get("fields") or {}).get("trailText") or "",
+        )
+        if item.get("webPublicationDate"):
+            entry["published_parsed"] = time.strptime(item["webPublicationDate"], "%Y-%m-%dT%H:%M:%SZ")
+        entries.append(entry)
+    return feedparser.FeedParserDict(entries=entries)
+
+
+def fetch_source(feed_config):
+    api_key = (os.environ.get("GUARDIAN_API_KEY") or "").strip()
+    if feed_config.get("guardian_tag") and api_key:
+        return fetch_guardian(feed_config["guardian_tag"], api_key)
+    return fetch_feed(feed_config["url"])
+
+
 def entry_summary(entry):
     return entry.get("summary") or entry.get("description") or ""
 
@@ -486,7 +518,7 @@ def main():
     for feed_config in FEEDS:
         url = feed_config["url"]
         try:
-            feed = fetch_feed(url)
+            feed = fetch_source(feed_config)
         except Exception as e:  # noqa: BLE001
             feed_errors += 1
             print(f"ERROR fetching {url}: {e}")
