@@ -1,376 +1,426 @@
-import os
-import time
+"""Post new RSS entries to Bluesky with link cards and generated hashtags.
+
+Environment variables
+---------------------
+BLUESKY_HANDLE        Bluesky handle, e.g. you.bsky.social (required unless DRY_RUN)
+BLUESKY_PASSWORD      Bluesky *app password* (required unless DRY_RUN)
+GEMINI_API_KEY        Optional. Enables Gemini hashtag generation.
+GEMINI_MODEL          Optional. Defaults to "gemini-flash-latest".
+MAX_POSTS_PER_RUN     Optional. Defaults to 5.
+MAX_ENTRY_AGE_DAYS    Optional. Skip feed entries older than this. Defaults to 3.
+RETENTION_DAYS        Optional. Prune tracking records older than this. Defaults to 120.
+DRY_RUN               Optional. "1" = fetch and build posts, but don't log in or post.
+"""
+
+import calendar
 import hashlib
-import feedparser
 import json
+import os
 import re
-from datetime import datetime, timezone
-from atproto import Client
+import sys
+import time
 import traceback
-import google.generativeai as genai
+from datetime import datetime, timedelta, timezone
 
-# --- Helper Functions ---
-def load_posted_entries():
-    try:
-        if os.path.exists('posted_entries.json'):
-            with open('posted_entries.json', 'r') as f:
-                return json.load(f)
-        else:
-            print("posted_entries.json not found, starting fresh.")
-            return {}
-    except Exception as e:
-        print(f"Error loading posted entries: {str(e)}")
+import feedparser
+import requests
+
+RSS_URLS = [
+    "https://www.theguardian.com/environment/climate-crisis/rss",
+    "https://yaleclimateconnections.org/feed/",
+    "https://www.nature.com/nclimate.rss",
+]
+
+POSTED_FILE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "posted_entries.json"))
+USER_AGENT = "Mozilla/5.0 (compatible; bluesky-social-automation/2.0; +https://github.com/rmkenv/bluesky-social-automation)"
+HTTP_TIMEOUT = 20
+
+MAX_GRAPHEMES = 300          # Bluesky post limit
+MAX_TAG_LEN = 64             # Bluesky tag facet limit
+MAX_THUMB_BYTES = 950_000    # Bluesky blob limit for external thumbs is ~976 KB
+
+DEFAULT_HASHTAGS = ["ClimateAction", "ClimateChange", "ClimateCrisis", "Sustainability", "ClimateJustice"]
+
+# Whole words that must never be a hashtag or a word inside one.
+BANNED_WORDS = {
+    "article", "news", "report", "story", "update", "read", "more", "about", "from",
+    "with", "this", "that", "these", "those", "there", "their", "they", "them",
+    "what", "when", "where", "which", "who", "whom", "whose", "why", "how",
+    "have", "has", "had", "having", "been", "being", "some", "same", "such",
+    "time", "year", "people", "world", "make", "just", "know", "take", "into",
+    "your", "could", "would", "should", "than", "then", "now", "look",
+    "only", "come", "over", "think", "also", "back", "after", "use", "two",
+    "first", "last", "long", "great", "little", "very", "much", "good", "new",
+}
+
+# Fallback keyword -> hashtag map. Multi-word phrases are checked first.
+PHRASE_TAGS = {
+    "net zero": "NetZero",
+    "sea level": "SeaLevelRise",
+    "fossil fuel": "FossilFuels",
+    "renewable energy": "RenewableEnergy",
+    "extreme weather": "ExtremeWeather",
+    "heatwave": "Heatwave",
+    "heat wave": "Heatwave",
+    "carbon capture": "CarbonCapture",
+    "electric vehicle": "ElectricVehicles",
+    "climate policy": "ClimatePolicy",
+    "climate finance": "ClimateFinance",
+    "air pollution": "AirPollution",
+    "clean energy": "CleanEnergy",
+}
+WORD_TAGS = {
+    "carbon": "Carbon", "emissions": "Emissions", "emission": "Emissions",
+    "renewable": "RenewableEnergy", "renewables": "RenewableEnergy",
+    "solar": "SolarEnergy", "wind": "WindEnergy", "methane": "Methane",
+    "biodiversity": "Biodiversity", "conservation": "Conservation",
+    "pollution": "Pollution", "greenhouse": "GreenhouseGases",
+    "ocean": "Oceans", "oceans": "Oceans", "glacier": "Glaciers", "glaciers": "Glaciers",
+    "arctic": "Arctic", "antarctic": "Antarctica", "antarctica": "Antarctica",
+    "drought": "Drought", "flood": "Flooding", "floods": "Flooding", "flooding": "Flooding",
+    "wildfire": "Wildfires", "wildfires": "Wildfires", "hurricane": "Hurricanes",
+    "hurricanes": "Hurricanes", "storm": "Storms", "storms": "Storms",
+    "ipcc": "IPCC", "cop": "COP", "adaptation": "ClimateAdaptation",
+    "mitigation": "ClimateMitigation", "resilience": "ClimateResilience",
+    "deforestation": "Deforestation", "forest": "Forests", "forests": "Forests",
+    "coal": "Coal", "oil": "OilAndGas", "gas": "OilAndGas", "energy": "Energy",
+    "agriculture": "Agriculture", "farming": "Agriculture", "water": "Water",
+    "heat": "ExtremeHeat", "wildlife": "Wildlife", "coral": "CoralReefs",
+}
+
+
+# --- Tracking file -----------------------------------------------------------
+
+def load_posted_entries(path=POSTED_FILE):
+    if not os.path.exists(path):
+        print("posted_entries.json not found, starting fresh.")
         return {}
+    with open(path, "r", encoding="utf-8") as f:
+        # Let a corrupt file raise: silently starting fresh would re-post everything.
+        return json.load(f)
 
-def save_posted_entries(posted_entries):
-    try:
-        with open('posted_entries.json', 'w') as f:
-            json.dump(posted_entries, f, indent=2)
-    except Exception as e:
-        print(f"Error saving posted entries: {str(e)}")
 
-def generate_keyword_hashtags(title, description):
-    """Generates 3 relevant hashtags using Gemini API or a fallback."""
-    # List of words that should never be hashtags
-    banned_words = {
-        'article', 'news', 'report', 'story', 'update', 'read', 'more', 'about', 'from',
-        'with', 'this', 'that', 'these', 'those', 'there', 'their', 'they', 'them',
-        'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why', 'how',
-        'have', 'has', 'had', 'having', 'been', 'being', 'some', 'same', 'such',
-        'time', 'year', 'people', 'world', 'make', 'just', 'know', 'take', 'into',
-        'your', 'some', 'could', 'would', 'should', 'than', 'then', 'now', 'look',
-        'only', 'come', 'over', 'think', 'also', 'back', 'after', 'use', 'two',
-        'first', 'last', 'long', 'great', 'little', 'very', 'much', 'good', 'new'
-    }
+def save_posted_entries(posted_entries, path=POSTED_FILE):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(posted_entries, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
 
-    # Get API key from environment variable
-    api_key = os.environ.get('GEMINI_API_KEY')
-    if not api_key:
-        print("Warning: GEMINI_API_KEY not found in environment variables. Using basic hashtag generation.")
-        # Fall back to basic hashtag generation
-        return basic_hashtag_generation(title, description, banned_words)
 
-    try:
-        # Configure the Gemini API
-        genai.configure(api_key=api_key)
+def prune_posted_entries(posted_entries, retention_days, keep_keys=()):
+    """Drop records older than retention_days, except any still listed in a current feed
+    (keep_keys), so an undated item can never be re-posted after its record is pruned."""
+    keep_keys = set(keep_keys)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    kept = {}
+    for key, rec in posted_entries.items():
+        if key in keep_keys:
+            kept[key] = rec
+            continue
+        try:
+            posted = datetime.fromisoformat(rec.get("date_posted", ""))
+        except ValueError:
+            kept[key] = rec
+            continue
+        if posted.tzinfo is None:
+            posted = posted.replace(tzinfo=timezone.utc)
+        if posted >= cutoff:
+            kept[key] = rec
+    return kept
 
-        # Select the model
-        model = genai.GenerativeModel('gemini-pro')
 
-        # Combine title and description, clean up HTML
-        text = f"Title: {title}\n\nContent: {description}"
-        text = re.sub(r'<[^>]+>', '', text) # Basic HTML stripping
+def entry_key(link):
+    return hashlib.md5(link.encode("utf-8")).hexdigest()
 
-        # Create the prompt for Gemini
-        prompt = f"""
-        Analyze this climate news article and generate exactly 3 relevant hashtags.
 
-        Article:
-        {text}
+# --- Hashtags ----------------------------------------------------------------
 
-        Instructions:
-        1. Focus on specific climate topics mentioned in the article
-        2. Make hashtags concise and relevant to climate discourse
-        3. Format as CamelCase (e.g., ClimateAction, RenewableEnergy)
-        4. Avoid generic terms like "Climate" alone
-        5. NEVER use these words as hashtags (even as part of compound words): article, news, report, story, update, read, more, about, from, with, this, that, these, those
-        6. Return ONLY the 3 hashtags as a comma-separated list, nothing else
+def strip_html(text):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text or "")).strip()
 
-        Example output format: RenewableEnergy,CarbonCapture,ClimatePolicy
-        """
 
-        # Generate response from Gemini
-        print(f"Generating hashtags for: '{title}' using Gemini...")
-        response = model.generate_content(prompt)
+def split_camel(tag):
+    return [w.lower() for w in re.findall(r"[A-Z]+(?=[A-Z][a-z]|\d|\b)|[A-Z]?[a-z]+|\d+", tag)]
 
-        # Extract and process hashtags
-        hashtags_text = response.text.strip()
 
-        # Split by commas and clean up
-        hashtags = [tag.strip() for tag in hashtags_text.split(',') if tag.strip()]
+def sanitize_tag(raw):
+    """Turn model output like '#climate action' or '"NetZero"' into a valid tag, or None."""
+    words = re.findall(r"[A-Za-z0-9]+", raw or "")
+    if not words:
+        return None
+    tag = "".join(w if (w.isupper() and len(w) > 1) else w[:1].upper() + w[1:] for w in words)
+    if tag.isdigit() or len(tag) > MAX_TAG_LEN:
+        return None
+    # Compare whole words, not substrings: substring matching used to reject
+    # RenewableEnergy ("new"), GreenhouseGases ("use") and Snowfall ("now").
+    if any(w in BANNED_WORDS for w in split_camel(tag)) or tag.lower() in BANNED_WORDS:
+        return None
+    return tag
 
-        # Ensure proper formatting and filter banned words
-        formatted_hashtags = []
-        for tag in hashtags:
-            # Remove # if present
-            if tag.startswith('#'):
-                tag = tag[1:]
 
-            # Ensure CamelCase
-            if tag and not tag[0].isupper():
-                tag = tag[0].upper() + tag[1:]
-
-            # Check if tag contains any banned words
-            tag_lower = tag.lower()
-            is_banned = False
-            for banned in banned_words:
-                if banned.lower() == tag_lower or banned.lower() in tag_lower:
-                    is_banned = True
-                    break
-            if not is_banned and tag:
-                formatted_hashtags.append(tag)
-
-        # If we got fewer than 3 valid hashtags, add defaults
-        default_hashtags = ['ClimateAction', 'ClimateJustice', 'ClimateChange', 'GlobalWarming', 'Sustainability']
-        while len(formatted_hashtags) < 3 and default_hashtags:
-            default_tag = default_hashtags.pop(0)
-            if default_tag not in formatted_hashtags:
-                formatted_hashtags.append(default_tag)
-
-        final_hashtags = formatted_hashtags[:3] # Ensure exactly 3 hashtags
-        print(f"Gemini generated hashtags: {final_hashtags}")
-        return final_hashtags
-
-    except Exception as e:
-        print(f"Error using Gemini for hashtag generation: {str(e)}")
-        print("Falling back to basic hashtag generation.")
-        # Fall back to basic hashtag generation
-        return basic_hashtag_generation(title, description, banned_words)
-
-def basic_hashtag_generation(title, description, banned_words):
-    """Fallback method if Gemini API fails or is not configured."""
-    print(f"Using basic hashtag generation for: '{title}'")
-    # Climate-specific relevant terms to prioritize
-    climate_terms = {
-        'climate', 'carbon', 'emission', 'emissions', 'warming', 'global',
-        'renewable', 'sustainability', 'sustainable', 'environment', 'environmental',
-        'green', 'energy', 'solar', 'wind', 'hydro', 'biodiversity', 'conservation',
-        'pollution', 'fossil', 'fuel', 'methane', 'co2', 'greenhouse', 'temperature',
-        'ocean', 'sea', 'level', 'ice', 'glacier', 'arctic', 'antarctic', 'drought',
-        'flood', 'wildfire', 'hurricane', 'storm', 'extreme', 'weather', 'policy',
-        'agreement', 'paris', 'ipcc', 'net', 'zero', 'adaptation', 'mitigation',
-        'resilience', 'justice', 'crisis', 'emergency', 'action', 'activism'
-    }
-
-    # Default climate hashtags
-    default_hashtags = ['ClimateAction', 'ClimateJustice', 'ClimateChange', 'GlobalWarming', 'Sustainability']
-
-    # Try to extract some basic keywords
-    text = f"{title} {description}"
-    text = re.sub(r'<[^>]+>', '', text) # Basic HTML stripping
-    words = re.findall(r'\b\w+\b', text.lower())
-
-    # Filter words
-    filtered_words = [
-        word for word in words
-        if word in climate_terms
-        and word not in banned_words
-        and len(word) > 3
-    ]
-
-    # Create hashtags from climate terms found in the article
-    hashtags = []
-    processed_words = set()
-    for word in filtered_words:
-        if len(hashtags) >= 3:
+def finalize_tags(tags, count=3):
+    out, seen = [], set()
+    for t in list(tags) + DEFAULT_HASHTAGS:
+        t = sanitize_tag(t)
+        if t and t.lower() not in seen:
+            out.append(t)
+            seen.add(t.lower())
+        if len(out) == count:
             break
-        if word not in processed_words:
-            hashtags.append(word.capitalize())
-            processed_words.add(word)
+    return out
 
-    # Add default hashtags if needed
-    while len(hashtags) < 3 and default_hashtags:
-        default_tag = default_hashtags.pop(0)
-        if default_tag not in hashtags and default_tag.lower() not in processed_words:
-            hashtags.append(default_tag)
 
-    final_hashtags = hashtags[:3]
-    print(f"Basic generated hashtags: {final_hashtags}")
-    return final_hashtags
+def basic_hashtags(title, description):
+    text = f" {strip_html(title)} {strip_html(description)} ".lower()
+    found = []
+    for phrase, tag in PHRASE_TAGS.items():
+        if f" {phrase}" in text:
+            found.append(tag)
+    for word in re.findall(r"[a-z]+", text):
+        if word in WORD_TAGS:
+            found.append(WORD_TAGS[word])
+    return finalize_tags(found)
 
-def create_post_with_facets(client, entry_title, entry_link, hashtags_keywords):
-    """Creates a post with clickable link and hashtags using facets."""
+
+def gemini_hashtags(title, description):
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
     try:
-        # Create the post text
-        # Format: Title + "Read more" (which will be the clickable link) + hashtags
-        title_text = entry_title
-        link_text = "\n\nRead more"
+        from google import genai  # google-genai SDK (google-generativeai is end-of-life)
 
-        # Add hashtags with # prefix
-        hashtag_section = "\n\n"
-        hashtags_with_prefix = [f"#{tag}" for tag in hashtags_keywords]
-        hashtag_text = " ".join(hashtags_with_prefix)
-
-        # Full post text
-        full_text = title_text + link_text + hashtag_section + hashtag_text
-
-        # Initialize facets list
-        facets = []
-
-        # Calculate byte positions for the link
-        title_bytes = title_text.encode('utf-8')
-        link_text_bytes = link_text.encode('utf-8')
-
-        # The link starts after the title
-        link_start = len(title_bytes)
-        # The link ends after the link text
-        link_end = link_start + len(link_text_bytes)
-
-        # Add link facet
-        facets.append({
-            "index": {
-                "byteStart": link_start,
-                "byteEnd": link_end
-            },
-            "features": [{
-                "$type": "app.bsky.richtext.facet#link",
-                "uri": entry_link
-            }]
-        })
-
-        # Calculate byte positions for each hashtag
-        # First, get the byte position where hashtags start
-        content_before_hashtags = title_text + link_text + hashtag_section
-        hashtag_start_pos = len(content_before_hashtags.encode('utf-8'))
-
-        # Track current position
-        current_pos = hashtag_start_pos
-
-        # Add facet for each hashtag
-        for hashtag in hashtags_with_prefix:
-            # The hashtag itself (with #)
-            hashtag_bytes = hashtag.encode('utf-8')
-            hashtag_length = len(hashtag_bytes)
-
-            # Add facet for this hashtag
-            facets.append({
-                "index": {
-                    "byteStart": current_pos,
-                    "byteEnd": current_pos + hashtag_length
-                },
-                "features": [{
-                    "$type": "app.bsky.richtext.facet#tag",
-                    "tag": hashtag[1:]  # Remove # prefix for the tag value
-                }]
-            })
-
-            # Move position past this hashtag and the space after it
-            current_pos += hashtag_length
-            if current_pos < len(full_text.encode('utf-8')):
-                # Add space if not the last hashtag
-                current_pos += 1  # 1 byte for space
-
-        print(f"Post text ({len(full_text)} chars):\n{full_text}")
-        print(f"Created {len(facets)} facets: 1 link + {len(hashtags_keywords)} hashtags")
-
-        # Post to Bluesky with the facets
-        response = client.send_post(
-            text=full_text,
-            facets=facets
+        client = genai.Client(api_key=api_key)
+        model = os.environ.get("GEMINI_MODEL") or "gemini-flash-latest"
+        prompt = (
+            "Generate exactly 3 hashtags for this climate news article.\n"
+            "Rules: specific climate topics from the article; CamelCase; no '#'; "
+            "avoid the bare word 'Climate'; no generic words like News, Report, Article, Update. "
+            "Return ONLY the 3 hashtags, comma-separated, nothing else.\n"
+            "Example: RenewableEnergy,CarbonCapture,ClimatePolicy\n\n"
+            f"Title: {strip_html(title)}\n\nSummary: {strip_html(description)[:1500]}"
         )
+        response = client.models.generate_content(model=model, contents=prompt)
+        raw = (response.text or "").strip()
+        tags = [t for t in re.split(r"[,\n]", raw) if t.strip()]
+        print(f"Gemini ({model}) returned: {raw!r}")
+        return tags
+    except Exception as e:  # noqa: BLE001 - any Gemini problem falls back to keywords
+        print(f"Gemini hashtag generation failed, using keyword fallback: {e}")
+        return None
 
-        return response
 
-    except Exception as e:
-        print(f"Error creating post with facets: {str(e)}")
-        traceback.print_exc()
+def generate_hashtags(title, description):
+    tags = gemini_hashtags(title, description)
+    if tags:
+        result = finalize_tags(tags + basic_hashtags(title, description))
+    else:
+        result = basic_hashtags(title, description)
+    print(f"Hashtags: {result}")
+    return result
 
-        # Fall back to simple post without facets
-        print("Falling back to simple post without clickable elements...")
-        simple_text = f"{entry_title}\n\n{entry_link}\n\n" + " ".join([f"#{tag}" for tag in hashtags_keywords])
-        return client.send_post(text=simple_text)
 
-# --- Main Function ---
-def main():
-    print("--- Script starting ---")
+# --- Feeds -------------------------------------------------------------------
+
+def fetch_feed(url):
+    """Fetch with a timeout and a real User-Agent (feedparser's own fetcher has no timeout)."""
+    resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
+    resp.raise_for_status()
+    feed = feedparser.parse(resp.content)
+    if feed.bozo and not feed.entries:
+        raise RuntimeError(f"Could not parse feed: {feed.bozo_exception}")
+    return feed
+
+
+def entry_published(entry):
+    parsed = entry.get("published_parsed") or entry.get("updated_parsed")
+    if not parsed:
+        return None
+    return datetime.fromtimestamp(calendar.timegm(parsed), tz=timezone.utc)
+
+
+# --- Post building -----------------------------------------------------------
+
+def truncate(text, limit):
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 1)].rstrip() + "…"
+
+
+def build_post(title, link, hashtags):
+    """Return an atproto TextBuilder: title, clickable 'Read more' link, clickable hashtags.
+    TextBuilder computes the UTF-8 byte offsets for the facets."""
+    from atproto import client_utils
+
+    tag_text = " ".join(f"#{t}" for t in hashtags)
+    fixed = len("\n\nRead more\n\n") + len(tag_text)
+    title = truncate(title, MAX_GRAPHEMES - fixed)
+
+    tb = client_utils.TextBuilder()
+    tb.text(f"{title}\n\n")
+    tb.link("Read more", link)
+    tb.text("\n\n")
+    for i, tag in enumerate(hashtags):
+        if i:
+            tb.text(" ")
+        tb.tag(f"#{tag}", tag)
+    return tb
+
+
+def fetch_og_image(link):
     try:
-        # Check for required environment variables
-        bluesky_handle = os.environ.get('BLUESKY_HANDLE')
-        bluesky_password = os.environ.get('BLUESKY_PASSWORD')
+        from bs4 import BeautifulSoup
 
-        if not bluesky_handle or not bluesky_password:
-            print("Error: BLUESKY_HANDLE and BLUESKY_PASSWORD environment variables must be set.")
-            return
+        page = requests.get(link, headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
+        page.raise_for_status()
+        soup = BeautifulSoup(page.text, "html.parser")
+        tag = soup.find("meta", property="og:image") or soup.find("meta", attrs={"name": "twitter:image"})
+        if not tag or not tag.get("content"):
+            return None
+        img = requests.get(tag["content"], headers={"User-Agent": USER_AGENT}, timeout=HTTP_TIMEOUT)
+        img.raise_for_status()
+        if len(img.content) > MAX_THUMB_BYTES:
+            print("og:image too large for a Bluesky thumbnail, skipping image.")
+            return None
+        return img.content
+    except Exception as e:  # noqa: BLE001 - a missing card image should never block a post
+        print(f"Could not fetch preview image: {e}")
+        return None
 
-        # Initialize Bluesky client
+
+def build_link_card(client, title, link, description):
+    from atproto import models
+
+    thumb = None
+    image = fetch_og_image(link)
+    if image:
+        try:
+            thumb = client.upload_blob(image).blob
+        except Exception as e:  # noqa: BLE001
+            print(f"Thumbnail upload failed: {e}")
+    return models.AppBskyEmbedExternal.Main(
+        external=models.AppBskyEmbedExternal.External(
+            uri=link,
+            title=truncate(strip_html(title), 300),
+            description=truncate(strip_html(description), 300),
+            thumb=thumb,
+        )
+    )
+
+
+# --- Main --------------------------------------------------------------------
+
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def main():
+    dry_run = os.environ.get("DRY_RUN", "").lower() in ("1", "true", "yes")
+    max_posts = env_int("MAX_POSTS_PER_RUN", 5)
+    max_age = timedelta(days=env_int("MAX_ENTRY_AGE_DAYS", 3))
+    retention_days = env_int("RETENTION_DAYS", 120)
+
+    client = None
+    if not dry_run:
+        handle = os.environ.get("BLUESKY_HANDLE", "").strip().lstrip("@")
+        password = os.environ.get("BLUESKY_PASSWORD", "").strip()
+        if not handle or not password:
+            print("ERROR: BLUESKY_HANDLE and BLUESKY_PASSWORD must be set.")
+            return 1
+        from atproto import Client
+
         client = Client()
-        print(f"Attempting Bluesky login for handle: {bluesky_handle}...")
-        client.login(bluesky_handle, bluesky_password)
-        print("Bluesky login successful!")
+        print(f"Logging in to Bluesky as {handle}...")
+        try:
+            client.login(handle, password)
+        except Exception as e:  # noqa: BLE001
+            # Previously this was swallowed and the job still went green.
+            print(f"ERROR: Bluesky login failed: {e}")
+            print("Use an app password (Settings > Privacy and security > App passwords).")
+            return 1
+        print("Login OK.")
+    else:
+        print("DRY_RUN: not logging in or posting.")
 
-        # --- List of RSS feed URLs ---
-        rss_urls = [
-            "https://www.theguardian.com/environment/climate-crisis/rss",
-            "https://yaleclimateconnections.org/feed/",
-            "https://www.nature.com/nclimate.rss"
-        ]
+    posted = load_posted_entries()
 
-        posted_entries = load_posted_entries()
-        print(f"Loaded {len(posted_entries)} previously posted entries.")
+    now = datetime.now(timezone.utc)
+    candidates, feed_errors, feed_keys = [], 0, set()
+    for url in RSS_URLS:
+        try:
+            feed = fetch_feed(url)
+        except Exception as e:  # noqa: BLE001
+            feed_errors += 1
+            print(f"ERROR fetching {url}: {e}")
+            continue
+        print(f"{url}: {len(feed.entries)} entries")
+        for entry in feed.entries:
+            link = (entry.get("link") or "").strip()
+            if not link:
+                continue
+            feed_keys.add(entry_key(link))
+            if entry_key(link) in posted:
+                continue
+            published = entry_published(entry)
+            if published and now - published > max_age:
+                continue
+            candidates.append((published or now, entry, link))
 
-        new_posts_count = 0
-        for rss_url in rss_urls:
-            print(f"\n--- Processing feed: {rss_url} ---")
-            try:
-                feed = feedparser.parse(rss_url)
-                if not feed.entries:
-                    print("No entries found in this feed.")
-                    continue
+    before = len(posted)
+    posted = prune_posted_entries(posted, retention_days, keep_keys=feed_keys)
+    print(f"Tracking {len(posted)} entries (pruned {before - len(posted)} older than {retention_days} days).")
 
-                print(f"Found {len(feed.entries)} entries in feed.")
-                for entry in feed.entries:
-                    entry_title = entry.get('title', 'No Title Provided').strip()
-                    entry_link = entry.get('link', '')
-                    entry_desc = entry.get('description', entry.get('summary', ''))
+    # Oldest first, so the timeline reads in order; cap per run to avoid floods.
+    candidates.sort(key=lambda c: c[0])
+    if len(candidates) > max_posts:
+        print(f"{len(candidates)} new entries; posting the oldest {max_posts} this run.")
+    new_posts, post_errors = 0, 0
+    for published, entry, link in candidates[:max_posts]:
+        title = strip_html(entry.get("title") or "Untitled")
+        desc = entry.get("summary") or entry.get("description") or ""
+        print(f"\n> {title}")
+        hashtags = generate_hashtags(title, desc)
+        text = build_post(title, link, hashtags)
+        print(text.build_text())
 
-                    if not entry_link:
-                        print(f"Skipping entry with no link: '{entry_title}'")
-                        continue
+        if dry_run:
+            continue
+        try:
+            embed = build_link_card(client, title, link, desc)
+            response = client.send_post(text=text, embed=embed)
+        except Exception as e:  # noqa: BLE001
+            post_errors += 1
+            print(f"ERROR posting '{title}': {e}")
+            traceback.print_exc()
+            continue
 
-                    # Use link as the unique identifier
-                    entry_id = hashlib.md5(entry_link.encode()).hexdigest()
+        posted[entry_key(link)] = {
+            "title": title,
+            "link": link,
+            "date_posted": datetime.now(timezone.utc).isoformat(),
+            "hashtags": [f"#{t}" for t in hashtags],
+            "post_uri": getattr(response, "uri", None),
+        }
+        save_posted_entries(posted)
+        new_posts += 1
+        print(f"Posted: {response.uri}")
+        time.sleep(3)
 
-                    if entry_id in posted_entries:
-                        print(f"Skipping (already posted): {entry_title}")
-                        continue
+    if not dry_run:
+        save_posted_entries(posted)
+    print(f"\nDone. Posted {new_posts}, post errors {post_errors}, feed errors {feed_errors}.")
 
-                    print(f"\nAttempting to post: {entry_title}")
+    # Fail the job when something is genuinely wrong, so GitHub emails you.
+    if feed_errors == len(RSS_URLS) or (post_errors and not new_posts):
+        return 1
+    return 0
 
-                    # Generate custom hashtags
-                    hashtags_keywords = generate_keyword_hashtags(entry_title, entry_desc)
-
-                    try:
-                        # Create and post with clickable link and hashtags
-                        response = create_post_with_facets(
-                            client,
-                            entry_title,
-                            entry_link,
-                            hashtags_keywords
-                        )
-
-                        # Record successful post
-                        posted_entries[entry_id] = {
-                            'title': entry_title,
-                            'link': entry_link,
-                            'date_posted': datetime.now(timezone.utc).isoformat(),
-                            'hashtags': [f"#{tag}" for tag in hashtags_keywords],
-                            'post_uri': getattr(response, 'uri', 'Unknown URI')
-                        }
-                        new_posts_count += 1
-
-                        print(f"Successfully posted: {entry_title}")
-                        print(f"Post URI: {posted_entries[entry_id]['post_uri']}")
-                        print(f"Generated hashtags: {' '.join([f'#{tag}' for tag in hashtags_keywords])}")
-
-                        # Save after each successful post
-                        save_posted_entries(posted_entries)
-
-                        # Wait between posts
-                        time.sleep(5)
-
-                    except Exception as post_error:
-                        print(f"Error posting '{entry_title}': {str(post_error)}")
-                        traceback.print_exc()
-
-            except Exception as feed_error:
-                print(f"Error processing feed {rss_url}: {str(feed_error)}")
-                traceback.print_exc()
-
-        print(f"\n--- Feed processing complete. Posted {new_posts_count} new entries. ---")
-
-    except Exception as e:
-        print(f"Fatal error: {str(e)}")
-        traceback.print_exc()
 
 if __name__ == "__main__":
-    main()
+    try:
+        sys.exit(main())
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        sys.exit(1)
