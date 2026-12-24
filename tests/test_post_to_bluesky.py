@@ -167,8 +167,8 @@ def test_main_filters_and_skips_duplicate_headlines(monkeypatch, capsys):
 
     monkeypatch.setattr(p, "fetch_feed", fake_feed)
     monkeypatch.setattr(p, "FEEDS", [
-        {"url": "https://a.test/", "hashtags": p.ENERGY_HASHTAGS, "filter": p.ENERGY_FILTER},
-        {"url": "https://b.test/", "hashtags": p.ENERGY_HASHTAGS, "filter": p.ENERGY_FILTER}])
+        {"url": "https://a.test/", "topic": "energy", "hashtags": p.ENERGY_HASHTAGS, "filter": p.ENERGY_FILTER},
+        {"url": "https://b.test/", "topic": "energy", "hashtags": p.ENERGY_HASHTAGS, "filter": p.ENERGY_FILTER}])
     assert p.main() == 0
     out = capsys.readouterr().out
     assert out.count("> Grid Energy Deal") == 1
@@ -207,8 +207,35 @@ def test_live_run_waits_for_each_random_time(monkeypatch):
     monkeypatch.setattr(p, "random_offsets", lambda n, window: [600, 1500][:n] if window == 45 else None)
     monkeypatch.setattr(p.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(p.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
-    monkeypatch.setattr(p, "FEEDS", [{"url": "https://a.test/", "hashtags": p.ENERGY_HASHTAGS}])
+    monkeypatch.setattr(p, "FEEDS", [{"url": "https://a.test/", "topic": "energy", "hashtags": p.ENERGY_HASHTAGS}])
     monkeypatch.setattr(p, "fetch_feed", lambda url: p.feedparser.FeedParserDict(
         entries=[{"title": f"Story {i}", "link": f"{url}{i}"} for i in range(4)]))
     assert p.main() == 0
     assert sent == [600, 1500]
+
+
+# --- Topic balance -----------------------------------------------------------
+
+def test_alternate_topics():
+    climate, energy = {"topic": "climate"}, {"topic": "energy"}
+    waiting = [(5, "c5", "", climate), (1, "e1", "", energy), (3, "e3", "", energy),
+               (2, "e2", "", energy), (6, "c6", "", climate)]
+
+    def order(previous=None):
+        return [c[1] for c in p.alternate_topics(waiting, previous)]
+
+    assert order() == ["e1", "c5", "e2", "c6", "e3"]
+    assert order("energy") == ["c5", "e1", "c6", "e2", "e3"]
+    assert p.alternate_topics([]) == []
+
+
+def test_last_topic():
+    assert p.last_topic({}) is None
+    old = {"date_posted": "2026-12-24T18:00:00+00:00"}
+    new = {"date_posted": "2026-12-24T19:00:00+00:00", "topic": "energy"}
+    assert p.last_topic({"a": old}) is None
+    assert p.last_topic({"b": new, "a": old}) == "energy"
+
+
+def test_every_feed_has_a_topic():
+    assert {f["topic"] for f in p.FEEDS} == {"climate", "energy"}

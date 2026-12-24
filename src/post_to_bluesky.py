@@ -43,18 +43,20 @@ ENERGY_FILTER = re.compile(
     re.IGNORECASE,
 )
 
-# url: the feed. hashtags: used to fill up to three tags. filter: optional; an entry's
+# url: the feed. topic: posts alternate between topics. hashtags: used to fill up to three tags. filter: optional; an entry's
 # title or summary must match it.
 FEEDS = [
     # Climate
-    {"url": "https://www.theguardian.com/environment/climate-crisis/rss", "hashtags": CLIMATE_HASHTAGS},
-    {"url": "https://yaleclimateconnections.org/feed/", "hashtags": CLIMATE_HASHTAGS},
-    {"url": "https://www.nature.com/nclimate.rss", "hashtags": CLIMATE_HASHTAGS},
+    {"url": "https://www.theguardian.com/environment/climate-crisis/rss",
+     "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
+    {"url": "https://yaleclimateconnections.org/feed/", "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
+    {"url": "https://www.nature.com/nclimate.rss", "topic": "climate", "hashtags": CLIMATE_HASHTAGS},
     # Energy
-    {"url": "https://www.utilitydive.com/feeds/news/", "hashtags": ENERGY_HASHTAGS},
-    {"url": "https://www.canarymedia.com/rss.rss", "hashtags": ENERGY_HASHTAGS},
+    {"url": "https://www.utilitydive.com/feeds/news/", "topic": "energy", "hashtags": ENERGY_HASHTAGS},
+    {"url": "https://www.canarymedia.com/rss.rss", "topic": "energy", "hashtags": ENERGY_HASHTAGS},
     # Energy management
-    {"url": "https://www.facilitiesdive.com/feeds/news/", "hashtags": ENERGY_MANAGEMENT_HASHTAGS,
+    {"url": "https://www.facilitiesdive.com/feeds/news/",
+     "topic": "energy", "hashtags": ENERGY_MANAGEMENT_HASHTAGS,
      "filter": ENERGY_FILTER},
 ]
 
@@ -420,6 +422,29 @@ def env_int(name, default):
         return default
 
 
+def last_topic(posted_entries):
+    """Topic of the most recent post; None if it was recorded before topics existed."""
+    if not posted_entries:
+        return None
+    return max(posted_entries.values(), key=lambda rec: rec.get("date_posted") or "").get("topic")
+
+
+def alternate_topics(candidates, previous=None):
+    """Oldest first within each topic, switching topic after every post while more than
+    one topic is waiting. Each candidate is (published, entry, link, feed_config)."""
+    queues = {}
+    for c in sorted(candidates, key=lambda c: c[0]):
+        queues.setdefault(c[3]["topic"], []).append(c)
+    ordered = []
+    while queues:
+        choices = [t for t in queues if t != previous] or list(queues)
+        previous = min(choices, key=lambda t: queues[t][0][0])
+        ordered.append(queues[previous].pop(0))
+        if not queues[previous]:
+            del queues[previous]
+    return ordered
+
+
 def random_offsets(count, window_minutes):
     """Sorted random moments, in seconds from now, one per post."""
     return sorted(random.uniform(0, max(0, window_minutes) * 60) for _ in range(count))
@@ -483,22 +508,22 @@ def main():
             if key and key in seen_titles:
                 continue
             seen_titles.add(key)
-            candidates.append((published or now, entry, link, feed_config["hashtags"]))
+            candidates.append((published or now, entry, link, feed_config))
 
     before = len(posted)
     posted = prune_posted_entries(posted, retention_days, keep_keys=feed_keys)
     print(f"Tracking {len(posted)} entries (pruned {before - len(posted)} older than {retention_days} days).")
 
-    # Oldest first, so the timeline reads in order; cap per run to avoid floods.
-    candidates.sort(key=lambda c: c[0])
+    # Alternate climate and energy, oldest first within each; cap per run to avoid floods.
+    candidates = alternate_topics(candidates, last_topic(posted))
     if len(candidates) > max_posts:
-        print(f"{len(candidates)} new entries; posting the oldest {max_posts} this run.")
+        print(f"{len(candidates)} new entries; posting {max_posts} this run.")
     batch = candidates[:max_posts]
     # Nothing new means an empty batch, so the job ends without waiting.
     offsets = random_offsets(len(batch), 0 if dry_run else env_int("POST_WINDOW_MINUTES", 0))
     start = time.monotonic()
     new_posts, post_errors = 0, 0
-    for offset, (_, entry, link, default_tags) in zip(offsets, batch):
+    for offset, (_, entry, link, feed_config) in zip(offsets, batch):
         wait = offset - (time.monotonic() - start)
         if wait > 0:
             print(f"\nWaiting {wait / 60:.1f} min before the next post.", flush=True)
@@ -506,7 +531,7 @@ def main():
         title = strip_html(entry.get("title") or "Untitled")
         desc = entry_summary(entry)
         print(f"\n> {title}")
-        hashtags = generate_hashtags(title, desc, default_tags)
+        hashtags = generate_hashtags(title, desc, feed_config["hashtags"])
         text = build_post(title, link, hashtags)
         print(text.build_text())
 
@@ -524,6 +549,7 @@ def main():
         posted[entry_key(link)] = {
             "title": title,
             "link": link,
+            "topic": feed_config["topic"],
             "date_posted": datetime.now(timezone.utc).isoformat(),
             "hashtags": [f"#{t}" for t in hashtags],
             "post_uri": getattr(response, "uri", None),

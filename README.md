@@ -42,7 +42,7 @@ Schedule: each hourly run posts at random times within 45 minutes (`POST_WINDOW_
 
 1. Logs in to Bluesky; **the job fails** if login fails, all feeds fail, or every post fails, so GitHub emails you.
 2. Fetches each feed (20 s timeout) and keeps unposted items from the last `MAX_ENTRY_AGE_DAYS`, skipping headlines already posted from another feed.
-3. Posts the oldest first, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini or Ollama Cloud, cleaned and filtered, topped up from the keyword map.
+3. Alternates climate and energy stories (each feed's `topic`) while both are waiting, oldest first within each, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini or Ollama Cloud, cleaned and filtered, topped up from the keyword map.
 4. Records each post in `posted_entries.json` and commits it back.
 
 ## Local run
