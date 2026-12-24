@@ -6,6 +6,9 @@ BLUESKY_HANDLE        Bluesky handle, e.g. you.bsky.social (required unless DRY_
 BLUESKY_PASSWORD      Bluesky *app password* (required unless DRY_RUN)
 GEMINI_API_KEY        Optional. Enables Gemini hashtag generation.
 GEMINI_MODEL          Optional. Defaults to "gemini-flash-latest".
+OLLAMA_API_KEY        Optional. Enables Ollama Cloud hashtag generation.
+OLLAMA_MODEL          Optional. Defaults to "gpt-oss:20b".
+LLM_PROVIDER          Optional. "gemini" (default) or "ollama": which to try first.
 MAX_POSTS_PER_RUN     Optional. Defaults to 5.
 MAX_ENTRY_AGE_DAYS    Optional. Skip feed entries older than this. Defaults to 3.
 RETENTION_DAYS        Optional. Prune tracking records older than this. Defaults to 120.
@@ -34,6 +37,9 @@ RSS_URLS = [
 POSTED_FILE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "posted_entries.json"))
 USER_AGENT = "Mozilla/5.0 (compatible; bluesky-social-automation/2.0; +https://github.com/rmkenv/bluesky-social-automation)"
 HTTP_TIMEOUT = 20
+
+OLLAMA_CHAT_URL = "https://ollama.com/api/chat"
+OLLAMA_TIMEOUT = 60
 
 MAX_GRAPHEMES = 300          # Bluesky post limit
 MAX_TAG_LEN = 64             # Bluesky tag facet limit
@@ -182,35 +188,77 @@ def basic_hashtags(title, description):
     return finalize_tags(found)
 
 
-def gemini_hashtags(title, description):
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        return None
-    try:
-        from google import genai  # google-genai SDK (google-generativeai is end-of-life)
+def hashtag_prompt(title, description):
+    return (
+        "Generate exactly 3 hashtags for this climate news article.\n"
+        "Rules: specific climate topics from the article; CamelCase; no '#'; "
+        "avoid the bare word 'Climate'; no generic words like News, Report, Article, Update. "
+        "Return ONLY the 3 hashtags, comma-separated, nothing else.\n"
+        "Example: RenewableEnergy,CarbonCapture,ClimatePolicy\n\n"
+        f"Title: {strip_html(title)}\n\nSummary: {strip_html(description)[:1500]}"
+    )
 
-        client = genai.Client(api_key=api_key)
-        model = os.environ.get("GEMINI_MODEL") or "gemini-flash-latest"
-        prompt = (
-            "Generate exactly 3 hashtags for this climate news article.\n"
-            "Rules: specific climate topics from the article; CamelCase; no '#'; "
-            "avoid the bare word 'Climate'; no generic words like News, Report, Article, Update. "
-            "Return ONLY the 3 hashtags, comma-separated, nothing else.\n"
-            "Example: RenewableEnergy,CarbonCapture,ClimatePolicy\n\n"
-            f"Title: {strip_html(title)}\n\nSummary: {strip_html(description)[:1500]}"
-        )
-        response = client.models.generate_content(model=model, contents=prompt)
-        raw = (response.text or "").strip()
+
+def call_gemini(prompt, api_key, model):
+    from google import genai  # google-genai SDK (google-generativeai is end-of-life)
+
+    client = genai.Client(api_key=api_key)
+    return client.models.generate_content(model=model, contents=prompt).text
+
+
+def call_ollama(prompt, api_key, model):
+    """Call Ollama Cloud's hosted API directly; no local Ollama install is needed."""
+    resp = requests.post(
+        OLLAMA_CHAT_URL,
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False},
+        timeout=OLLAMA_TIMEOUT,
+    )
+    if not resp.ok:
+        # The body says why (bad key, unknown or retired model, usage limit).
+        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:300]}")
+    return resp.json()["message"]["content"]
+
+
+# name -> (label, API key variable, model variable, default model, call function)
+LLM_PROVIDERS = {
+    "gemini": ("Gemini", "GEMINI_API_KEY", "GEMINI_MODEL", "gemini-flash-latest", call_gemini),
+    "ollama": ("Ollama Cloud", "OLLAMA_API_KEY", "OLLAMA_MODEL", "gpt-oss:20b", call_ollama),
+}
+
+
+def provider_order():
+    """LLM_PROVIDER goes first; the other provider stays as a backup if it has a key."""
+    preferred = (os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
+    if preferred not in LLM_PROVIDERS:
+        print(f"Unknown LLM_PROVIDER {preferred!r}, using gemini first.")
+        preferred = "gemini"
+    return [preferred] + [name for name in LLM_PROVIDERS if name != preferred]
+
+
+def llm_hashtags(title, description):
+    """Try each provider that has an API key; None means use the keyword fallback."""
+    prompt = hashtag_prompt(title, description)
+    for name in provider_order():
+        label, key_var, model_var, default_model, call = LLM_PROVIDERS[name]
+        api_key = (os.environ.get(key_var) or "").strip()
+        if not api_key:
+            continue
+        model = (os.environ.get(model_var) or "").strip() or default_model
+        try:
+            raw = (call(prompt, api_key, model) or "").strip()
+        except Exception as e:  # noqa: BLE001 - any LLM problem falls through to the next option
+            print(f"{label} hashtag generation failed ({model}): {e}")
+            continue
+        print(f"{label} ({model}) returned: {raw!r}")
         tags = [t for t in re.split(r"[,\n]", raw) if t.strip()]
-        print(f"Gemini ({model}) returned: {raw!r}")
-        return tags
-    except Exception as e:  # noqa: BLE001 - any Gemini problem falls back to keywords
-        print(f"Gemini hashtag generation failed, using keyword fallback: {e}")
-        return None
+        if tags:
+            return tags
+    return None
 
 
 def generate_hashtags(title, description):
-    tags = gemini_hashtags(title, description)
+    tags = llm_hashtags(title, description)
     if tags:
         result = finalize_tags(tags + basic_hashtags(title, description))
     else:
