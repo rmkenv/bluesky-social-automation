@@ -149,5 +149,29 @@
       "#ERCOTEmergencySupport"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5hngrjila2g"
+  },
+  "d968bf6f02b220c86424a52ab7812956": {
+    "title": "After the heatwave came the storms: Sydney battered by damaging winds and heavy rain",
+    "link": "https://www.theguardian.com/australia-news/2026/dec/23/australia-heatwave-cool-change-christmas-day-weather",
+    "topic": "climate",
+    "date_posted": "2026-12-25T10:54:43.953434+00:00",
+    "hashtags": [
+      "#StormSootheAustralia",
+      "#RainRescuesBushfires",
+      "#HeatwaveCoolDown"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ignh6llx23"
+  },
+  "b2405f52c32044fddc2010a5f354f142": {
+    "title": "Lightshift, Dominion Virginia ink 15-year contract for 29-MW battery system",
+    "link": "https://www.utilitydive.com/news/lightshift-dominion-virginia-ink-15-year-contract-for-29-mw-battery-system/886588/",
+    "topic": "energy",
+    "date_posted": "2026-12-25T11:06:57.254915+00:00",
+    "hashtags": [
+      "#LightshiftBattery",
+      "#DominionVirginia",
+      "#FutureStorage2039"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ihdcj4xb2s"
   }
 }
