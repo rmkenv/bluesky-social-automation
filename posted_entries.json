@@ -125,5 +125,29 @@
       "#ForeignMadeEquipment"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5hab3yl4z2s"
+  },
+  "169c37de392a55817adf6a9891c7da0f": {
+    "title": "Emergency bushfire warning near Ballarat as bushwalkers rescued from Tasman national park",
+    "link": "https://www.theguardian.com/australia-news/2026/dec/22/australia-weather-fire-ban-summer-heatwave-bushfires",
+    "topic": "climate",
+    "date_posted": "2026-12-25T03:21:52.633156+00:00",
+    "hashtags": [
+      "#BushfireWarning",
+      "#TasmanNationalPark",
+      "#HikerRelocation"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5hndokikd2o"
+  },
+  "7f079fc8f9d57aae4dc95809d4e503c9": {
+    "title": "Texas approves Amazon-Vistra nuclear co-location deal",
+    "link": "https://www.utilitydive.com/news/texas-approves-amazon-vistra-nuclear-co-location-deal/886468/",
+    "topic": "energy",
+    "date_posted": "2026-12-25T03:23:36.407658+00:00",
+    "hashtags": [
+      "#NuclearCoLocation",
+      "#DataCenterLoadReduction",
+      "#ERCOTEmergencySupport"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5hngrjila2g"
   }
 }
