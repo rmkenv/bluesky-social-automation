@@ -173,5 +173,29 @@
       "#FutureStorage2039"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ihdcj4xb2s"
+  },
+  "1950215ab26fa08ba51edda3a5c58c73": {
+    "title": "‘Feisty little things’: chiffchaffs adapt to warmer winters – by moving to Scotland",
+    "link": "https://www.theguardian.com/environment/2026/dec/23/chiffchaffs-scotland-warmer-winters-climate-crisis",
+    "topic": "climate",
+    "date_posted": "2026-12-25T18:08:35.360459+00:00",
+    "hashtags": [
+      "#ChiffchaffMigration",
+      "#WarmerWinters",
+      "#SongbirdPopulation"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5j6vankqj2q"
+  },
+  "45ce9d7fee9baf242d63a761f591c937": {
+    "title": "Transmission spending to blame for 20% of retail electricity price rise: LBNL",
+    "link": "https://www.utilitydive.com/news/transmission-spending-to-blame-for-20-of-retail-electricity-price-rise-lb/886599/",
+    "topic": "energy",
+    "date_posted": "2026-12-25T18:27:05.184869+00:00",
+    "hashtags": [
+      "#TransmissionCostImpact",
+      "#RetailElectricityPrice",
+      "#RegulatoryScrutinyShift"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5j7wd2lzr2h"
   }
 }
