@@ -293,5 +293,29 @@
       "#RenewableProgress"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5lmb4ro4r2l"
+  },
+  "afc8aaf86ca4495cbafa4f320eafc520": {
+    "title": "‘Taking control back’: the local communities prepping for climate catastrophe",
+    "link": "https://www.theguardian.com/environment/2026/dec/24/community-resilience-prepping-nature-climate-breakdown",
+    "topic": "climate",
+    "date_posted": "2026-12-26T21:03:00.416992+00:00",
+    "hashtags": [
+      "#ResilienceBuilding",
+      "#FoodSharingInitiatives",
+      "#ClimateResilience"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5lz42et2s23"
+  },
+  "380a7644d040766103e0fac858aa2828": {
+    "title": "Canary Media’s most-read stories of 2026",
+    "link": "https://www.canarymedia.com/articles/most-read-stories-2026",
+    "topic": "energy",
+    "date_posted": "2026-12-26T21:15:35.387199+00:00",
+    "hashtags": [
+      "#BalconySolar",
+      "#SolarLegislations",
+      "#SolarCharts"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5lzsjshcc24"
   }
 }
