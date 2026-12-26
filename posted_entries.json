@@ -245,5 +245,29 @@
       "#BatteryGames"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5k67cqkgo2a"
+  },
+  "c0c16eb61f3c59028e1cf192b5275214": {
+    "title": "Your electric bill could benefit from this grid fix",
+    "link": "https://yaleclimateconnections.org/2026/12/your-electric-bill-could-benefit-from-this-grid-fix/",
+    "topic": "climate",
+    "date_posted": "2026-12-26T10:24:32.741713+00:00",
+    "hashtags": [
+      "#GridOptimization",
+      "#ExistingInfrastructure",
+      "#PeakDemandManagement"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5kvgettun23"
+  },
+  "6fae35f2c25595ae053f2bb7a41368de": {
+    "title": "PJM faces ‘serious’ 16-GW reliability shortfall as capacity prices hit cap again",
+    "link": "https://www.utilitydive.com/news/pjm-auction-falls-16-gw-short-of-reliability-requirement-prices-hit-cap-ag/886687/",
+    "topic": "energy",
+    "date_posted": "2026-12-26T10:35:47.890262+00:00",
+    "hashtags": [
+      "#PJMReliabilityShortfall",
+      "#CapacityPriceCap",
+      "#GridSupplyGap"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5kw2j6xaq2q"
   }
 }
