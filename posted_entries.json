@@ -269,5 +269,29 @@
       "#GridSupplyGap"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5kw2j6xaq2q"
+  },
+  "e484ec044fd3935d1b06000b40b938ee": {
+    "title": "Could placing datacenters at sea avoid the environmental harms they pose on land?",
+    "link": "https://www.theguardian.com/us-news/2026/dec/24/ocean-powered-ai-datacenters-land-harms",
+    "topic": "climate",
+    "date_posted": "2026-12-26T17:12:24.816637+00:00",
+    "hashtags": [
+      "#OceanAIDataCenters",
+      "#MarineBiodiversityRisk",
+      "#RegulatoryUncertainty"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5lm7pq7sz23"
+  },
+  "4c7eeee0b08348ac1c2a9556e299d9db": {
+    "title": "My year-end gratitude list for California’s clean energy wins",
+    "link": "https://www.canarymedia.com/articles/clean-energy/california-clean-energy-wins",
+    "topic": "energy",
+    "date_posted": "2026-12-26T17:13:12.534446+00:00",
+    "hashtags": [
+      "#CaliforniaSolar",
+      "#BatteryStorageRevolution",
+      "#RenewableProgress"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5lmb4ro4r2l"
   }
 }
