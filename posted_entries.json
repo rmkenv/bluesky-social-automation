@@ -389,5 +389,29 @@
       "#USWillGap"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5nysn4h462p"
+  },
+  "22a8db208313aa7c1544cd768588772f": {
+    "title": "Flood warnings announced after one of UK’s warmest Christmas Days on record",
+    "link": "https://www.theguardian.com/uk-news/2026/dec/26/heavy-rain-forecast-weather-boxing-day-one-of-warmest-christmas-days-on-record",
+    "topic": "climate",
+    "date_posted": "2026-12-27T21:02:06.431943+00:00",
+    "hashtags": [
+      "#FloodWarnings",
+      "#WarmestChristmasDay",
+      "#SouthEastwardRain"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ojjee3k62q"
+  },
+  "5c89ff8af62a003f0f48bdde44be4bf4": {
+    "title": "What happened in Türkiye? Picking through the wreckage of Cop31",
+    "link": "https://www.theguardian.com/environment/2026/nov/26/cop31-ends-in-disarray-what-went-wrong-and-what-happens-next",
+    "topic": "climate",
+    "date_posted": "2026-12-27T21:10:15.195405+00:00",
+    "hashtags": [
+      "#COP31Turkey",
+      "#SummitFallout",
+      "#EmissionsAction"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ojxwhkt62p"
   }
 }
