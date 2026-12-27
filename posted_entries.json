@@ -341,5 +341,29 @@
       "#InvestorUtilityReview"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5mhd7kjiq2f"
+  },
+  "074a26cbad8b880b75f3ed22b549e0a0": {
+    "title": "An electric bus for dogs is turning heads in Savannah, Georgia",
+    "link": "https://yaleclimateconnections.org/2026/12/an-electric-bus-for-dogs-is-turning-heads-in-savannah-georgia/",
+    "topic": "climate",
+    "date_posted": "2026-12-27T07:26:00.584219+00:00",
+    "hashtags": [
+      "#ElectricDogBus",
+      "#SavannahDogRide",
+      "#CityPetTransit"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5n3w2drel2p"
+  },
+  "0a3d5b3bac4955d5d3433bb4824bd769": {
+    "title": "One day in burning Britain: inside the wildfire crisis that took hold this summer",
+    "link": "https://www.theguardian.com/world/2026/dec/26/wildfires-britain-new-normal",
+    "topic": "climate",
+    "date_posted": "2026-12-27T07:37:53.803726+00:00",
+    "hashtags": [
+      "#EngineShortage",
+      "#SummerWildfires",
+      "#WildfireResourceManagement"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5n4ld2alg23"
   }
 }
