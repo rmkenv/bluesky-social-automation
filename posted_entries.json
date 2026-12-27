@@ -365,5 +365,29 @@
       "#WildfireResourceManagement"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5n4ld2alg23"
+  },
+  "52959b4401c470e76640e51fd8948f71": {
+    "title": "‘My house blew into the mangrove’: rebuilding the lives torn apart by Hurricane Melissa",
+    "link": "https://www.theguardian.com/society/2026/dec/26/hurricane-melissa-guardian-charity-appeal-caribbean",
+    "topic": "climate",
+    "date_posted": "2026-12-27T15:52:16.768449+00:00",
+    "hashtags": [
+      "#HurricaneMelissa",
+      "#MangroveRecovery",
+      "#SeaChangeFoundation"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ny7dulkp2s"
+  },
+  "5656a5ee1fa49663ac192de31783924c": {
+    "title": "Effects of ‘Godzilla’ El Niño could revive US interest in climate crisis, experts say",
+    "link": "https://www.theguardian.com/environment/2026/dec/26/el-nino-climate-crisis",
+    "topic": "climate",
+    "date_posted": "2026-12-27T16:03:03.988829+00:00",
+    "hashtags": [
+      "#GodzillaElNino",
+      "#StormTempShift",
+      "#USWillGap"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5nysn4h462p"
   }
 }
