@@ -413,5 +413,29 @@
       "#EmissionsAction"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5ojxwhkt62p"
+  },
+  "2644099d341c23a803307e5ebc45cbc7": {
+    "title": "In 2026, Americans soured on data centers and their energy demands",
+    "link": "https://www.canarymedia.com/articles/data-centers/americans-soured-on-data-centers",
+    "topic": "energy",
+    "date_posted": "2026-12-28T09:59:23.670160+00:00",
+    "hashtags": [
+      "#DataCenterBacklash",
+      "#AIBuildout",
+      "#AIDataCenterDemand"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5puxamgry2o"
+  },
+  "6358bd94281a9198a0cf3cfc34baa914": {
+    "title": "Land of fire and drought: how extreme weather affected UK wildlife in 2026",
+    "link": "https://www.theguardian.com/environment/2026/dec/28/extreme-weather-uk-wildlife-2026-national-trust",
+    "topic": "climate",
+    "date_posted": "2026-12-28T10:37:37.387754+00:00",
+    "hashtags": [
+      "#HeatStormDevastation",
+      "#UKWildlifeResilience",
+      "#ExtremeWeatherCrisis"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5px3ml65q24"
   }
 }
