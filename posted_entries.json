@@ -437,5 +437,29 @@
       "#ExtremeWeatherCrisis"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5px3ml65q24"
+  },
+  "a354f59a35e337418cbc089c349f65dd": {
+    "title": "Balcony solar took off in the US in 2026. What’s in store for 2027?",
+    "link": "https://www.canarymedia.com/articles/balcony-solar/balcony-plug-in-solar-panels-us-states",
+    "topic": "energy",
+    "date_posted": "2026-12-28T21:17:15.415049+00:00",
+    "hashtags": [
+      "#BalconySolarAdoption",
+      "#USSolarLegislation",
+      "#SolarEnergy"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5r2te5xxr2l"
+  },
+  "29afe770390cc2538e5b1dd442f7c7c9": {
+    "title": "Choking fires, deadly heat and devastating floods: 2026 in extreme weather",
+    "link": "https://www.theguardian.com/world/2026/nov/14/fires-heat-floods-extreme-weather-2026",
+    "topic": "climate",
+    "date_posted": "2026-12-28T21:26:10.840072+00:00",
+    "hashtags": [
+      "#HeatwaveHazards",
+      "#FloodCatastrophe",
+      "#WildfireCrises"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5r3ddccz723"
   }
 }
