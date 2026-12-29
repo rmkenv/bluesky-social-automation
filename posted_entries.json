@@ -485,5 +485,29 @@
       "#DroughtResilience"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5rrgjdnha24"
+  },
+  "b461ef4784e8bdf6de0a2b7b22a6bb0c": {
+    "title": "You can’t blockade the sun",
+    "link": "https://www.canarymedia.com/articles/clean-energy/iran-war-energy-transition-solar-oil-electric-vehicles",
+    "topic": "energy",
+    "date_posted": "2026-12-29T13:18:43.768208+00:00",
+    "hashtags": [
+      "#SunPower",
+      "#FossilFuelPhaseOut",
+      "#COP2026"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5sqkm3yu62q"
+  },
+  "188c529fddcc010be478ae70c48d7747": {
+    "title": "Cómo hablar del cambio climático para que la gente escuche",
+    "link": "https://yaleclimateconnections.org/2026/12/como-hablar-del-cambio-climatico-para-que-la-gente-escuche/",
+    "topic": "climate",
+    "date_posted": "2026-12-29T13:18:55.537305+00:00",
+    "hashtags": [
+      "#LatinoClimaAwareness",
+      "#SpeakLatinoClima",
+      "#LatinoClimaConversation"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5sqkxd73d23"
   }
 }
