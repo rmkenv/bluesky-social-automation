@@ -509,5 +509,29 @@
       "#LatinoClimaConversation"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5sqkxd73d23"
+  },
+  "92c1677142f700b1ddd3ee765dd640fc": {
+    "title": "10 stories Canary Media kicked ass on this year",
+    "link": "https://www.canarymedia.com/articles/clean-energy/top-10-best-stories-2026",
+    "topic": "energy",
+    "date_posted": "2026-12-29T21:01:18.506080+00:00",
+    "hashtags": [
+      "#FreeAccessTransition",
+      "#CanaryMediaInvestments",
+      "#BreakOpenStories"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5tkfr3zjs2p"
+  },
+  "215310cb01329eee27e29f5630dcfba0": {
+    "title": "‘Young people bring ideas’: how a UK climate and nature service could help solve Neets crisis",
+    "link": "https://www.theguardian.com/environment/2026/dec/28/campaign-uk-climate-and-nature-service-neets-youth-jobs",
+    "topic": "climate",
+    "date_posted": "2026-12-29T21:09:51.171158+00:00",
+    "hashtags": [
+      "#YouthIdeasUK",
+      "#NeetsAid",
+      "#AIJobGap"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5tkv2iirt2f"
   }
 }
