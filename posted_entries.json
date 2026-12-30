@@ -557,5 +557,29 @@
       "#NorthSeaOilfield"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5u52gaxvt2p"
+  },
+  "f55f7688e80cec55d33918ed9fbea6a9": {
+    "title": "Where the US stands on clean energy, in 10 charts",
+    "link": "https://www.canarymedia.com/articles/clean-energy/10-charts-us-energy-transition",
+    "topic": "energy",
+    "date_posted": "2026-12-30T09:51:28.113311+00:00",
+    "hashtags": [
+      "#RenewableGrowth",
+      "#UtilityScaleRenewables",
+      "#USCleanTransition"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5uvgvwfuo2a"
+  },
+  "b2b2b61d2202853313f01b7b1762d0ae": {
+    "title": "Experts predict about 8,350 US deaths and $129bn in damages from Trump methane plan",
+    "link": "https://www.theguardian.com/us-news/2026/dec/29/trump-methane-epa-deaths",
+    "topic": "climate",
+    "date_posted": "2026-12-30T10:12:03.921261+00:00",
+    "hashtags": [
+      "#MethaneRollback",
+      "#HumanImpact",
+      "#USDamage"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5uwlqzzzl2h"
   }
 }
