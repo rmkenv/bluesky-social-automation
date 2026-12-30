@@ -533,5 +533,29 @@
       "#AIJobGap"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5tkv2iirt2f"
+  },
+  "b58bece07375b0ba7ca77e0faf58a176": {
+    "title": "Seven pieces of good US environment news that defied Trump’s rollbacks",
+    "link": "https://www.theguardian.com/environment/2026/dec/28/good-environment-news-trump-rollbacks",
+    "topic": "climate",
+    "date_posted": "2026-12-30T02:03:32.823594+00:00",
+    "hashtags": [
+      "#USEnvironmentalWins",
+      "#DefendingProtections",
+      "#ScienceDrivenWins"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5u3c7swlc2g"
+  },
+  "a87c2883a247be2236a12db466e8014d": {
+    "title": "UK determined to ‘break link’ with fossil fuels, energy minister says as Rosebank decision looms",
+    "link": "https://www.theguardian.com/uk-news/2026/dec/29/uk-must-break-rosebank-oilfield-reliance-on-fossil-fuels-says-energy-minister",
+    "topic": "climate",
+    "date_posted": "2026-12-30T02:34:58.621944+00:00",
+    "hashtags": [
+      "#RosebankDecision",
+      "#FossilFuelBreak",
+      "#NorthSeaOilfield"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5u52gaxvt2p"
   }
 }
