@@ -629,5 +629,29 @@
       "#WildfireSeason"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5wgckqfim2o"
+  },
+  "4d12e0a43962d9c929a976a5b90f94e3": {
+    "title": "California’s most scenic highway is crumbling into the Pacific. Can it survive?",
+    "link": "https://www.theguardian.com/us-news/ng-interactive/2026/dec/29/california-highway-1-pacific-ocean-future-climate",
+    "topic": "climate",
+    "date_posted": "2026-12-31T07:19:08.689848+00:00",
+    "hashtags": [
+      "#HighwayErosion",
+      "#MudslideRisk",
+      "#WildfireImpact"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5x5fhxb5l2p"
+  },
+  "77be3770afe93137c61d7bbcf21adf64": {
+    "title": "Wednesday briefing: How young people are changing the world",
+    "link": "https://www.theguardian.com/world/2026/dec/30/wednesday-briefing-how-young-people-are-changing-the-world",
+    "topic": "climate",
+    "date_posted": "2026-12-31T07:28:57.906395+00:00",
+    "hashtags": [
+      "#YouthJobInnovation",
+      "#AffordableHousingSolutions",
+      "#PoliticalPowerShifts"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5x5wzutqb24"
   }
 }
