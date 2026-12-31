@@ -15,6 +15,8 @@ POST_WINDOW_MINUTES   Optional. Spread posts at random times over this many minu
                       Defaults to 0 (post right away). The hourly workflow sets 45.
 MAX_ENTRY_AGE_DAYS    Optional. Skip feed entries older than this. Defaults to 3.
 RETENTION_DAYS        Optional. Prune tracking records older than this. Defaults to 120.
+NEWSLETTER_FEED_URL   Optional. Delta T issues feed. Defaults to the Buttondown RSS feed.
+NEWSLETTER_URL        Optional. Subscribe page linked from issue posts.
 DRY_RUN               Optional. "1" = fetch and build posts, but don't log in or post.
 """
 
@@ -35,6 +37,7 @@ import requests
 CLIMATE_HASHTAGS = ["ClimateAction", "ClimateChange", "ClimateCrisis", "Sustainability", "ClimateJustice"]
 ENERGY_HASHTAGS = ["EnergyTransition", "CleanEnergy", "EnergyPolicy", "PowerGrid", "Electricity"]
 ENERGY_MANAGEMENT_HASHTAGS = ["EnergyManagement", "EnergyEfficiency", "Facilities", "Buildings", "HVAC"]
+NEWSLETTER_HASHTAGS = ["EnergyManagement", "EnergyManagers", "DeltaT"]
 
 # Keeps only the energy stories from feeds that also cover other subjects.
 ENERGY_FILTER = re.compile(
@@ -56,11 +59,28 @@ FEEDS = [
     # Energy
     {"url": "https://www.utilitydive.com/feeds/news/", "topic": "energy", "hashtags": ENERGY_HASHTAGS},
     {"url": "https://www.canarymedia.com/rss.rss", "topic": "energy", "hashtags": ENERGY_HASHTAGS},
-    # Energy management
+    {"url": "https://www.eia.gov/rss/todayinenergy.xml", "topic": "energy", "hashtags": ENERGY_HASHTAGS},
+    # Energy management: the institutional sources Delta T reads (campuses, schools,
+    # cities, hospitals), energy stories only
     {"url": "https://www.facilitiesdive.com/feeds/news/",
-     "topic": "energy", "hashtags": ENERGY_MANAGEMENT_HASHTAGS,
-     "filter": ENERGY_FILTER},
+     "topic": "energy_management", "hashtags": ENERGY_MANAGEMENT_HASHTAGS, "filter": ENERGY_FILTER},
+    {"url": "https://www.highereddive.com/feeds/news/",
+     "topic": "energy_management", "hashtags": ENERGY_MANAGEMENT_HASHTAGS, "filter": ENERGY_FILTER},
+    {"url": "https://www.k12dive.com/feeds/news/",
+     "topic": "energy_management", "hashtags": ENERGY_MANAGEMENT_HASHTAGS, "filter": ENERGY_FILTER},
+    {"url": "https://www.smartcitiesdive.com/feeds/news/",
+     "topic": "energy_management", "hashtags": ENERGY_MANAGEMENT_HASHTAGS, "filter": ENERGY_FILTER},
 ]
+
+# Each new Delta T issue gets its own post, ahead of the news rotation and outside its cap.
+NEWSLETTER = {
+    "name": "Delta T",
+    "url": os.environ.get("NEWSLETTER_FEED_URL") or "https://buttondown.com/deltaT/rss",
+    "subscribe_url": os.environ.get("NEWSLETTER_URL") or "https://buttondown.com/deltaT",
+    "blurb": "What changed in energy for campuses, school districts, cities and hospitals.",
+    "topic": "newsletter",
+    "hashtags": NEWSLETTER_HASHTAGS,
+}
 
 POSTED_FILE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "posted_entries.json"))
 USER_AGENT = "Mozilla/5.0 (compatible; bluesky-social-automation/2.0; +https://github.com/rmkenv/bluesky-social-automation)"
@@ -404,6 +424,34 @@ def build_post(title, link, hashtags):
     return tb
 
 
+def newsletter_subject(title):
+    """Drop the ' | Delta T' suffix the subject lines carry."""
+    return re.sub(r"\s*[|\u2013\u2014-]\s*" + re.escape(NEWSLETTER["name"]) + r"\s*$", "", strip_html(title)).strip()
+
+
+def build_newsletter_post(title, link, newsletter=None):
+    """'New in Delta T: <subject>', the blurb, 'Read the issue · Subscribe free', hashtags."""
+    from atproto import client_utils
+
+    nl = newsletter or NEWSLETTER
+    lead = f"New in {nl['name']}: "
+    tags = nl["hashtags"]
+    tail = f"\n\n{nl['blurb']}\n\nRead the issue · Subscribe free\n\n" + " ".join(f"#{t}" for t in tags)
+    subject = truncate(newsletter_subject(title), MAX_GRAPHEMES - len(lead) - len(tail))
+
+    tb = client_utils.TextBuilder()
+    tb.text(f"{lead}{subject}\n\n{nl['blurb']}\n\n")
+    tb.link("Read the issue", link)
+    tb.text(" · ")
+    tb.link("Subscribe free", nl["subscribe_url"])
+    tb.text("\n\n")
+    for i, tag in enumerate(tags):
+        if i:
+            tb.text(" ")
+        tb.tag(f"#{tag}", tag)
+    return tb
+
+
 def fetch_og_image(link):
     try:
         from bs4 import BeautifulSoup
@@ -461,17 +509,32 @@ def last_topic(posted_entries):
     return max(posted_entries.values(), key=lambda rec: rec.get("date_posted") or "").get("topic")
 
 
-def alternate_topics(candidates, previous=None):
-    """Oldest first within each topic, switching topic after every post while more than
-    one topic is waiting. Each candidate is (published, entry, link, feed_config)."""
+def topic_last_posted(posted_entries):
+    """When each topic last got a post (ISO strings compare correctly)."""
+    last = {}
+    for rec in posted_entries.values():
+        topic, when = rec.get("topic"), rec.get("date_posted") or ""
+        if topic and when > last.get(topic, ""):
+            last[topic] = when
+    return last
+
+
+def alternate_topics(candidates, previous=None, last_posted=None):
+    """Rotate topics: never the same topic twice in a row while another is waiting, and
+    otherwise the topic that has gone longest without a post, so a quiet topic such as
+    energy management isn't crowded out. Oldest first within each topic.
+    Each candidate is (published, entry, link, feed_config)."""
+    last_posted = dict(last_posted or {})
     queues = {}
     for c in sorted(candidates, key=lambda c: c[0]):
         queues.setdefault(c[3]["topic"], []).append(c)
-    ordered = []
+    ordered, step = [], 0
     while queues:
         choices = [t for t in queues if t != previous] or list(queues)
-        previous = min(choices, key=lambda t: queues[t][0][0])
+        previous = min(choices, key=lambda t: (last_posted.get(t, ""), queues[t][0][0]))
         ordered.append(queues[previous].pop(0))
+        step += 1
+        last_posted[previous] = f"~{step:06d}"  # sorts after any real timestamp
         if not queues[previous]:
             del queues[previous]
     return ordered
@@ -542,15 +605,38 @@ def main():
             seen_titles.add(key)
             candidates.append((published or now, entry, link, feed_config))
 
+    # Newest unposted Delta T issue, if one went out within MAX_ENTRY_AGE_DAYS.
+    newsletter_post = None
+    try:
+        issues = fetch_feed(NEWSLETTER["url"]).entries
+        print(f"{NEWSLETTER['url']}: {len(issues)} issues")
+        fresh = []
+        for entry in issues:
+            link = (entry.get("link") or "").strip()
+            if not link:
+                continue
+            feed_keys.add(entry_key(link))
+            published = entry_published(entry)
+            if entry_key(link) in posted or not published or now - published > max_age:
+                continue
+            fresh.append((published, entry, link, NEWSLETTER))
+        if fresh:
+            newsletter_post = max(fresh, key=lambda c: c[0])
+    except Exception as e:  # noqa: BLE001 - never let the newsletter feed stop news posts
+        print(f"ERROR fetching newsletter feed: {e}")
+
     before = len(posted)
     posted = prune_posted_entries(posted, retention_days, keep_keys=feed_keys)
     print(f"Tracking {len(posted)} entries (pruned {before - len(posted)} older than {retention_days} days).")
 
-    # Alternate climate and energy, oldest first within each; cap per run to avoid floods.
-    candidates = alternate_topics(candidates, last_topic(posted))
+    # Rotate climate, energy and energy management; cap per run to avoid floods.
+    news_posted = {k: v for k, v in posted.items() if v.get("topic") != NEWSLETTER["topic"]}
+    candidates = alternate_topics(candidates, last_topic(news_posted), topic_last_posted(news_posted))
     if len(candidates) > max_posts:
         print(f"{len(candidates)} new entries; posting {max_posts} this run.")
     batch = candidates[:max_posts]
+    if newsletter_post:
+        batch.insert(0, newsletter_post)
     # Nothing new means an empty batch, so the job ends without waiting.
     offsets = random_offsets(len(batch), 0 if dry_run else env_int("POST_WINDOW_MINUTES", 0))
     start = time.monotonic()
@@ -563,8 +649,13 @@ def main():
         title = strip_html(entry.get("title") or "Untitled")
         desc = entry_summary(entry)
         print(f"\n> {title}")
-        hashtags = generate_hashtags(title, desc, feed_config["hashtags"])
-        text = build_post(title, link, hashtags)
+        if feed_config is NEWSLETTER:
+            hashtags = NEWSLETTER["hashtags"]
+            text = build_newsletter_post(title, link)
+            desc = NEWSLETTER["blurb"]
+        else:
+            hashtags = generate_hashtags(title, desc, feed_config["hashtags"])
+            text = build_post(title, link, hashtags)
         print(text.build_text())
 
         if dry_run:

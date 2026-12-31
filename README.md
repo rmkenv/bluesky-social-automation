@@ -5,10 +5,11 @@ Posts new items from climate, energy and energy management RSS feeds to Bluesky 
 Feeds (edit `FEEDS` in `src/post_to_bluesky.py`):
 
 - **Climate** – The Guardian (Climate crisis), Yale Climate Connections, Nature Climate Change
-- **Energy** – Utility Dive, Canary Media
-- **Energy management** – Facilities Dive, energy stories only
+- **Energy** – Utility Dive, Canary Media, EIA Today in Energy
+- **Energy management** – Facilities Dive, Higher Ed Dive, K-12 Dive, Smart Cities Dive, energy stories only (the institutional sources the [Delta T](https://buttondown.com/deltaT) newsletter reads)
+- **Delta T issues** – each new issue gets its own post with "Read the issue" and "Subscribe free" links
 
-Each feed has its own backup `hashtags`. A feed can also have a `filter`, so only matching stories are posted; Facilities Dive uses `ENERGY_FILTER`.
+Each feed has its own backup `hashtags`. A feed can also have a `filter`, so only matching stories are posted; the energy management feeds use `ENERGY_FILTER`.
 
 ## Setup
 
@@ -43,7 +44,7 @@ Schedule: each hourly run posts at random times within 45 minutes (`POST_WINDOW_
 
 1. Logs in to Bluesky; **the job fails** if login fails, all feeds fail, or every post fails, so GitHub emails you.
 2. Fetches each feed (20 s timeout) and keeps unposted items from the last `MAX_ENTRY_AGE_DAYS`, skipping headlines already posted from another feed.
-3. Alternates climate and energy stories (each feed's `topic`) while both are waiting, oldest first within each, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini or Ollama Cloud, cleaned and filtered, topped up from the keyword map.
+3. Posts the newest Delta T issue first if one went out in the last `MAX_ENTRY_AGE_DAYS` (outside the cap; set `NEWSLETTER_FEED_URL` / `NEWSLETTER_URL` to change it). Then rotates climate, energy and energy management stories (each feed's `topic`): never the same topic twice in a row, and the topic that has gone longest without a post goes next, oldest story first, up to `MAX_POSTS_PER_RUN`. Hashtags come from Gemini or Ollama Cloud, cleaned and filtered, topped up from the keyword map.
 4. Records each post in `posted_entries.json` and commits it back.
 
 ## Local run
