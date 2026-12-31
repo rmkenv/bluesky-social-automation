@@ -238,7 +238,85 @@ def test_last_topic():
 
 
 def test_every_feed_has_a_topic():
-    assert {f["topic"] for f in p.FEEDS} == {"climate", "energy"}
+    assert {f["topic"] for f in p.FEEDS} == {"climate", "energy", "energy_management"}
+
+
+def test_quiet_topic_is_not_crowded_out():
+    climate, energy, em = {"topic": "climate"}, {"topic": "energy"}, {"topic": "energy_management"}
+    waiting = [(1, "c1", "", climate), (2, "e2", "", energy), (3, "c3", "", climate),
+               (4, "e4", "", energy), (9, "m9", "", em)]
+    last = {"climate": "2026-12-31T05:00", "energy": "2026-12-31T06:00", "energy_management": "2026-12-20T00:00"}
+    # Energy management went longest without a post, so it goes first even though its story is newest.
+    assert [c[1] for c in p.alternate_topics(waiting, "energy", last)] == ["m9", "c1", "e2", "c3", "e4"]
+
+
+def test_topic_last_posted():
+    posted = {"a": {"topic": "energy", "date_posted": "2026-12-01"},
+              "b": {"topic": "energy", "date_posted": "2026-12-05"}, "c": {"date_posted": "2026-12-09"}}
+    assert p.topic_last_posted(posted) == {"energy": "2026-12-05"}
+
+
+# --- Delta T issues ----------------------------------------------------------
+
+def test_newsletter_subject_drops_suffix():
+    assert p.newsletter_subject("APS rate hike approved | Delta T") == "APS rate hike approved"
+    assert p.newsletter_subject("Grid news") == "Grid news"
+
+
+def test_newsletter_post_links_issue_and_subscribe_page():
+    tb = p.build_newsletter_post("Arizona commissioner asks to reopen APS rate hike | Delta T",
+                                 "https://buttondown.com/deltaT/archive/x")
+    text, facets = tb.build_text(), tb.build_facets()
+    assert text.startswith("New in Delta T: Arizona commissioner asks to reopen APS rate hike\n")
+    assert len(text) <= p.MAX_GRAPHEMES
+    raw = text.encode("utf-8")
+    spans = [raw[f.index.byte_start:f.index.byte_end].decode() for f in facets]
+    assert spans == ["Read the issue", "Subscribe free", "#EnergyManagement", "#EnergyManagers", "#DeltaT"]
+    assert facets[1].features[0].uri == p.NEWSLETTER["subscribe_url"]
+
+
+def test_main_posts_newest_fresh_issue_first_and_outside_cap(monkeypatch, capsys):
+    set_env(monkeypatch, MAX_POSTS_PER_RUN="1")
+    monkeypatch.setenv("DRY_RUN", "1")
+    monkeypatch.setattr(p, "load_posted_entries", dict)
+    now = datetime.now(timezone.utc)
+
+    def stamp(days):
+        return (now - timedelta(days=days)).timetuple()
+
+    def fake_feed(url):
+        if url == p.NEWSLETTER["url"]:
+            entries = [{"title": "Older issue | Delta T", "link": "https://nl/1", "published_parsed": stamp(2)},
+                       {"title": "Newest issue | Delta T", "link": "https://nl/2", "published_parsed": stamp(1)},
+                       {"title": "Stale issue | Delta T", "link": "https://nl/0", "published_parsed": stamp(9)}]
+        else:
+            entries = [{"title": f"Energy story {i}", "link": f"{url}{i}"} for i in range(3)]
+        return p.feedparser.FeedParserDict(entries=entries)
+
+    monkeypatch.setattr(p, "fetch_feed", fake_feed)
+    monkeypatch.setattr(p, "FEEDS", [{"url": "https://a.test/", "topic": "energy", "hashtags": p.ENERGY_HASHTAGS}])
+    assert p.main() == 0
+    out = capsys.readouterr().out
+    assert out.index("> Newest issue") < out.index("> Energy story")
+    assert "New in Delta T: Newest issue" in out
+    assert "> Older issue" not in out and "> Stale issue" not in out
+    assert out.count("> Energy story") == 1
+
+
+def test_newsletter_feed_failure_does_not_stop_news(monkeypatch, capsys):
+    set_env(monkeypatch)
+    monkeypatch.setenv("DRY_RUN", "1")
+    monkeypatch.setattr(p, "load_posted_entries", dict)
+
+    def fake_feed(url):
+        if url == p.NEWSLETTER["url"]:
+            raise RuntimeError("down")
+        return p.feedparser.FeedParserDict(entries=[{"title": "Energy story", "link": f"{url}0"}])
+
+    monkeypatch.setattr(p, "fetch_feed", fake_feed)
+    monkeypatch.setattr(p, "FEEDS", [{"url": "https://a.test/", "topic": "energy", "hashtags": p.ENERGY_HASHTAGS}])
+    assert p.main() == 0
+    assert "> Energy story" in capsys.readouterr().out
 
 
 # --- Guardian API ------------------------------------------------------------
