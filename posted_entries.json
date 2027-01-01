@@ -761,5 +761,29 @@
       "#FloodDisasters"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n625rk434h2s"
+  },
+  "b8822db9a115f4bd2b1ba0aa23f6cf8f": {
+    "title": "In a boost to renewables, grid-scale batteries boomed in 2026",
+    "link": "https://yaleclimateconnections.org/2026/12/in-a-boost-to-renewables-grid-scale-batteries-boomed-in-2026/",
+    "topic": "climate",
+    "date_posted": "2027-01-01T20:05:18.804222+00:00",
+    "hashtags": [
+      "#BatteryStorageCapacity",
+      "#GridScaleBatteries",
+      "#RenewableExpansion"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n62yofgnnp2o"
+  },
+  "97d488030baa1476be491fd61ed2f289": {
+    "title": "Challenging states, datacentres and fossil fuel offenders: a year of climate court wins",
+    "link": "https://www.theguardian.com/environment/2026/dec/31/challenging-states-datacentres-fossil-fuel-offenders-climate-court-wins-2026",
+    "topic": "climate",
+    "date_posted": "2027-01-01T20:30:35.323478+00:00",
+    "hashtags": [
+      "#CorporateAccountability",
+      "#FossilFuelLitigation",
+      "#DataCenterSustainability"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n6323m6ixi2l"
   }
 }
