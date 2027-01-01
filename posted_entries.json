@@ -737,5 +737,29 @@
       "#HurricaneResearch"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n5zamqawob24"
+  },
+  "8cc3a7f961b3a74e69c8683a9c82132e": {
+    "title": "Record sightings, fatal attacks, brutal culls: why 2026 was the year of the bear",
+    "link": "https://www.theguardian.com/environment/2026/dec/30/attacks-culls-sightings-2026-year-of-the-bear-aoe",
+    "topic": "climate",
+    "date_posted": "2027-01-01T11:40:39.190654+00:00",
+    "hashtags": [
+      "#BearEncounters",
+      "#FoodShortage",
+      "#ApexPredator"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n624hyypdu2p"
+  },
+  "20374445233cb35d6987bc428a79a1f8": {
+    "title": "Global temperatures rise again as record-breaking El Niño wreaks havoc",
+    "link": "https://www.theguardian.com/environment/2026/dec/30/temperatures-rise-again-el-nino-wreaks-havoc-pacific",
+    "topic": "climate",
+    "date_posted": "2027-01-01T12:03:52.849768+00:00",
+    "hashtags": [
+      "#TemperatureRise",
+      "#ElNinoDisasters",
+      "#FloodDisasters"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n625rk434h2s"
   }
 }
