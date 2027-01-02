@@ -785,5 +785,29 @@
       "#DataCenterSustainability"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n6323m6ixi2l"
+  },
+  "4c348b2a17430d63426d0eeee6e27857": {
+    "title": "Dozens feared dead after avalanche ‘buries’ Kashmir village",
+    "link": "https://www.theguardian.com/world/2026/dec/31/people-dead-in-kashmir-avalanche-gg-sheikh-heaviest-snowfall-in-decades",
+    "topic": "climate",
+    "date_posted": "2027-01-02T01:38:57.184347+00:00",
+    "hashtags": [
+      "#AvalancheSeason",
+      "#KashmirFatality",
+      "#WinterStormImpact"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n63lcyvcl62f"
+  },
+  "ad9f7ba6c45de0e59eb7d5ff03b8fb07": {
+    "title": "Could we fix the climate crisis by 2050? This is what it would take",
+    "link": "https://www.theguardian.com/environment/2027/jan/01/could-we-fix-the-climate-crisis-by-2050-what-it-would-take",
+    "topic": "climate",
+    "date_posted": "2027-01-02T02:02:29.016316+00:00",
+    "hashtags": [
+      "#GlobalTemperatureTarget",
+      "#EmissionReductionPathway",
+      "#CarbonPricingMechanisms"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n63mn3dioy2l"
   }
 }
