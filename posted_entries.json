@@ -809,5 +809,29 @@
       "#CarbonPricingMechanisms"
     ],
     "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n63mn3dioy2l"
+  },
+  "5ea95e5403648df7dad7dec3ac09f2d4": {
+    "title": "UK launches tariffs on high-carbon imports to level playing field for domestic firms",
+    "link": "https://www.theguardian.com/environment/2027/jan/01/uk-launches-tariffs-on-high-carbon-imports",
+    "topic": "climate",
+    "date_posted": "2027-01-02T07:58:37.157192+00:00",
+    "hashtags": [
+      "#GreenTariffsUK",
+      "#HighCarbonImports",
+      "#LowCarbonSteel"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n64ajvlylp2f"
+  },
+  "aaad4c93c9474a4e2c0ed4b80e6383d3": {
+    "title": "Old solar panels find new life in school classrooms",
+    "link": "https://yaleclimateconnections.org/2027/01/old-solar-panels-find-new-life-in-school-classrooms/",
+    "topic": "climate",
+    "date_posted": "2027-01-02T08:40:24.384484+00:00",
+    "hashtags": [
+      "#SolarPanelRecycling",
+      "#EduRenewables",
+      "#ClassroomSolarKit"
+    ],
+    "post_uri": "at://did:plc:uyq3lueipicwe4ffsbsf5lit/app.bsky.feed.post/3n64cum7x6v2h"
   }
 }
